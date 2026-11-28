@@ -29,6 +29,8 @@ SETTINGS_VERSION = 4
 Theme = Literal["light", "dark", "system"]
 KvFormat = Literal["int8", "bf16"]
 StateFormat = Literal["fp32", "bf16"]
+CachedStates = Literal["int8", "exact"]
+Activations = Literal["auto", "bf16"]
 VerifyRows = Literal["auto", "all"]
 ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 Priority = Literal["foreground", "normal", "background"]
@@ -159,6 +161,14 @@ class GlobalServeSettings(_Strict):
     max_context: SizeText = "auto"
     kv_format: KvFormat = "int8"
     state_format: StateFormat = "fp32"
+    cached_states: CachedStates = "int8"
+    activations: Activations = "auto"
+    chat_template_file: str | None = None
+    # Requests the engine decodes at once (1.7.1).
+    max_concurrent_requests: int = p.DEFAULT_CONCURRENT_REQUESTS
+    # --reasoning-effort: every request's effort whatever it asks; null leaves each
+    # request's own (and the per-model --default-reasoning-effort).
+    reasoning_effort: ReasoningEffort | None = None
     # The streamed stores' RAM: auto, off (not for sparse KV) or a size, as typed.
     expert_memory: SizeText = "auto"
     ple_memory: SizeText = "auto"
@@ -265,6 +275,18 @@ class GlobalServeSettings(_Strict):
     def _idle_release(cls, value: str) -> str:
         p.parse_idle_release(value)
         return value.strip()
+
+    @field_validator("chat_template_file")
+    @classmethod
+    def _chat_template_file(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return p.parse_chat_template_file(value)
+
+    @field_validator("max_concurrent_requests")
+    @classmethod
+    def _max_concurrent_requests(cls, value: int) -> int:
+        return p.parse_concurrent_requests(str(value))
 
 
 class StorageSettings(_Strict):
@@ -521,6 +543,9 @@ class ModelServeOverrides(_Sparse):
     thinking_end_text: Annotated[str | None, BeforeValidator(_end_text)] = None
     kv_format: KvFormat = "int8"
     state_format: StateFormat = "fp32"
+    cached_states: CachedStates = "int8"
+    activations: Activations = "auto"
+    chat_template_file: str | None = None
     expert_memory: SizeText = "auto"
     ple_memory: SizeText = "auto"
     sparse_kv_memory: SizeText = "auto"
@@ -603,6 +628,13 @@ class ModelServeOverrides(_Sparse):
     @classmethod
     def _thinking_end_text(cls, value: str | None) -> str | None:
         return None if value is None else p.check_thinking_end_text(value)
+
+    @field_validator("chat_template_file")
+    @classmethod
+    def _chat_template_file(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return p.parse_chat_template_file(value)
 
 
 # server/api_shapes.py `_anthropic_thinking_budget`.

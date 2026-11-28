@@ -20,9 +20,11 @@ beforeEach(() => {
 describe('offline catalog', () => {
   it('lists Flint, Ornith-1.5-122B and the pruned Flash-Next', () => {
     const families = Object.fromEntries(catalogSeed().families.map((f) => [f.family, f]));
-    expect(Object.keys(families)).toEqual(['Qwen3.8-27B', 'Qwen3.6-35B-A3B', 'Flint', 'Qwen3.5-122B-A10B', 'Qwen3.8-Flash-Next']);
-    expect(families['Flint']!.groups.map((g) => g.format)).toEqual(['gguf']);
-    expect(families['Flint']!.groups[0]!.entries[0]!.notes).toContain('depends a lot on your use');
+    expect(Object.keys(families)).toEqual(['Qwen3.8-27B', 'Qwen3.6-35B-A3B', 'Flint', 'Qwen3.5-122B-A10B', 'Qwen3.8-Flash-Next', 'Inkling-2-Mini']);
+    expect(families['Flint']!.groups.map((g) => g.format)).toEqual(['mlx', 'gguf']);
+    const flint = families['Flint']!.groups.flatMap((g) => g.entries);
+    expect(flint.map((e) => e.id)).toEqual(['mlx-community/flint-mixed-3-4bit', 'unsloth/flint-GGUF']);
+    expect(flint[1]!.notes).toContain('depends a lot on your use');
     expect(families['Qwen3.5-122B-A10B']!.groups.map((g) => g.format)).toEqual(['mlx', 'gguf']);
     const flash = families['Qwen3.8-Flash-Next']!.groups.flatMap((g) => g.entries.map((e) => e.id));
     expect(flash).toContain('ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF');

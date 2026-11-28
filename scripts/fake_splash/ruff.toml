@@ -16,6 +16,8 @@ extend-exclude = [
     "pkg/server/diagnostics.py",
     "pkg/server/protocol.py",
     "pkg/server/chat_format.py",
+    "pkg/server/request_fields.py",
+    "pkg/server/unix_socket.py",
     "pkg/install/families.py",
     "pkg/install/clients.py",
 ]

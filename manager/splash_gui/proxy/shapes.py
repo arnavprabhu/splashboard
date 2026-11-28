@@ -137,6 +137,12 @@ class UsageCapture:
     stream: bool = False
     prompt_tokens: int | None = None
     cached_tokens: int | None = None
+    # What the request reused of an earlier one (Splash 1.7.3): how far it matched
+    # the cached prefix, where the cached state it resumed from was kept, and whether
+    # a state past that was lost, so the prompt was computed again.
+    prefix_tokens: int | None = None
+    state_source: str | None = None
+    lost_state: bool | None = None
     completion_tokens: int | None = None
     prompt_ms: float | None = None
     predicted_ms: float | None = None
@@ -243,8 +249,29 @@ class UsageCapture:
             details = usage.get("prompt_tokens_details")
             if isinstance(details, dict):
                 self.cached_tokens = _i(details.get("cached_tokens"), self.cached_tokens)
+            self._reuse(usage)
             # /v1/judgments, /v1/systemone and count_tokens report other names.
             self.prompt_tokens = _i(usage.get("input_tokens"), self.prompt_tokens)
+
+    def _reuse(self, usage: dict[str, Any]) -> None:
+        """The cached state's reuse, which Splash 1.7.3 reports beside the cached
+        tokens: Chat in `prompt_tokens_details`, Responses in `input_tokens_details`
+        and Messages at the usage's own level."""
+        holders = [usage]
+        for key in ("prompt_tokens_details", "input_tokens_details"):
+            details = usage.get(key)
+            if isinstance(details, dict):
+                holders.append(details)
+        for holder in holders:
+            prefix = holder.get("prefix_tokens")
+            if isinstance(prefix, int) and not isinstance(prefix, bool):
+                self.prefix_tokens = prefix
+            source = holder.get("state_source")
+            if isinstance(source, str) and source in ("memory", "disk"):
+                self.state_source = source
+            lost = holder.get("lost_state")
+            if isinstance(lost, bool):
+                self.lost_state = lost
 
     def _timings(self, timings: Any) -> None:
         """llama-server-style timings (server/metrics.py `timings_dict`): Chat and
@@ -288,6 +315,7 @@ class UsageCapture:
                 details = usage.get("input_tokens_details")
                 if isinstance(details, dict):
                     self.cached_tokens = _i(details.get("cached_tokens"), self.cached_tokens)
+                self._reuse(usage)
             status = response.get("status")
             if isinstance(status, str) and status not in ("in_progress", "queued"):
                 self.finish_reason = status
@@ -326,6 +354,7 @@ class UsageCapture:
             output = usage.get("output_tokens")
             if isinstance(output, int) and (kind != "message_start" or output):
                 self.completion_tokens = output
+            self._reuse(usage)
         self._timings(timings)
 
 

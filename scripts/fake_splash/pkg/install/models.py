@@ -353,6 +353,8 @@ def family_of(repo_id: str):
         return by_name["Qwen3.8-Flash-Next"]
     if "flint" in name:
         return by_name["Flint"]
+    if "inkling" in name:
+        return by_name["Inkling-2-Mini"]
     # Ornith-1.5-122B is a fine-tune of Qwen3.5-122B-A10B, and that family (1.4.1).
     if "122b" in name:
         return by_name["Qwen3.5-122B-A10B"]
@@ -450,8 +452,15 @@ SPLIT_FAMILIES = {"Qwen3.8-Flash-Next": 2, "Qwen3.5-122B-A10B": 3}
 # the families whose config is flat (Flint, 1.4.1).
 MOE_FAMILIES = frozenset({"Qwen3.6-35B-A3B", "Qwen3.5-122B-A10B"})
 FLAT_FAMILIES = frozenset({"Flint"})
-# The families that load from a GGUF only (ModelDescriptor.mm describeSourceModel).
-GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next", "Flint"})
+# A release whose safetensors are plain BF16, with no quantization: the engine refuses
+# it in its model-check (ModelDescriptor.mm requireQuantization), as it does any
+# checkpoint that is no MLX one and no Model Optimizer or compressed-tensors one.
+UNQUANTIZED_SAFETENSORS = frozenset({"RecursiveSI/flint"})
+MLX_CHECKPOINT_REQUIRED = (
+    "this model requires an MLX checkpoint (affine 2, 3, 4, 5, 6 or 8 bits in groups of "
+    "32, 64 or 128, mxfp4, mxfp8 or nvfp4), an NVFP4 or FP8 checkpoint of Model Optimizer "
+    "or compressed-tensors, or a supported GGUF"
+)
 
 
 def _text_config(family) -> dict:
@@ -878,10 +887,10 @@ def _install(selection: Selection, family: Any, mode: str, context: str) -> None
     the assembly at the selection link."""
     if mode == "incompatible":
         raise ModelError(f"{context}: {incompatible_message()}")
-    if selection.variant is None and family.name in GGUF_ONLY_FAMILIES:
-        # The fake publishes such a family as GGUFs only; a repository read as
-        # safetensors gets the engine's refusal (ModelDescriptor.mm describeSourceModel).
-        raise ModelError(f"{context}: {family.name} loads from a GGUF only")
+    if selection.variant is None and selection.repo_id in UNQUANTIZED_SAFETENSORS:
+        # The engine's model-check reads the repository's config before any weight
+        # file is fetched, and refuses a plain release there.
+        raise ModelError(f"{context}: {MLX_CHECKPOINT_REQUIRED}")
     # upstream.py inspect_target ("Selected ...") runs only when installing.
     target, assembly_paths, target_format, vision_format = target_repo(selection, family)
     draft = draft_repo(selection, family)

@@ -41,15 +41,17 @@ def test_a_split_variant_installs_its_parts_side_by_side(tmp_path):
     assert record["sources"]["draft"]["repo"] == "incoai/Qwen3.8-Flash-Next-DFlash2"
 
 
-def test_flash_next_loads_from_a_gguf_only(tmp_path):
-    code, _, err = install(tmp_path, "--model", "rapid-mlx/Qwen3.8-Flash-Next-4bit", "prepare")
-    assert code == 1
-    assert "Qwen3.8-Flash-Next loads from a GGUF only" in err
+def test_flash_next_installs_from_an_mlx_checkpoint_too(tmp_path):
+    """1.7.1 loads Flash-Next from an MLX checkpoint as well as a GGUF; before, the
+    family refused every safetensors target."""
+    code, _out, err = install(tmp_path, "--model", "rapid-mlx/Qwen3.8-Flash-Next-4bit", "prepare")
+    assert code == 0, err
+    record = json.loads((tmp_path / "links" / "rapid-mlx" / "Qwen3.8-Flash-Next-4bit" / "model.json").read_text())
+    assert record["family"] == "Qwen3.8-Flash-Next" and record["target_format"] == "mlx-affine"
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"text_config": signatures.text_config(families.named("Qwen3.8-Flash-Next"))}))
     assert upstream.check_model("gguf", "none", config).name == "Qwen3.8-Flash-Next"
-    with pytest.raises(models.ModelError, match=r"^Qwen3\.8-Flash-Next loads from a GGUF only$"):
-        upstream.check_model("mlx-affine", "none", config)
+    assert upstream.check_model("mlx-affine", "none", config).name == "Qwen3.8-Flash-Next"
 
 
 def test_select_gguf_answers_with_a_list_and_falls_back_to_a_variant_folder():

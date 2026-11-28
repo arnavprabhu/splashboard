@@ -12,7 +12,6 @@ from pathlib import Path
 import pytest
 
 from splash_gui.downloads.service import InstallerFailed, installer_failure
-from splash_gui.engine import discovery
 from splash_gui.engine import status as st
 from splash_gui.engine.startup import classify_error
 from splash_gui.models import catalog as cat
@@ -26,13 +25,6 @@ GIB = 1024**3
 
 
 # --- version and status -----------------------------------------------------------------------
-
-
-def test_the_supported_range_is_1_6() -> None:
-    assert discovery.SUPPORTED_RANGE == ">=1.6.0 <1.7.0"
-    assert discovery.support_for((1, 6, 0)) == "supported"
-    assert discovery.support_for((1, 5, 0)) == "too_old"
-    assert discovery.support_for((1, 7, 0)) == "untested"
 
 
 def test_schema_8_is_the_status_the_manager_knows(harness_factory) -> None:

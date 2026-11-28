@@ -603,6 +603,15 @@ class DiskMetrics(ApiModel):
     write_budget_bytes: int | None = None
     # How long SSD writes were held back for the reads a step waited for.
     writes_deferred_ms: float | None = None
+    # Splash 1.7.0 splits the reads of the SSD cache: spilled K/V's, and the streamed
+    # weights', which read_bytes did not count before.
+    spilled_kv_read_bps: float | None = None
+    weights_read_bps: float | None = None
+    # The bytes the cache wrote in the last hour and day, as Splash tracks them.
+    written_last_hour_bytes: int | None = None
+    written_last_day_bytes: int | None = None
+    # Why Splash turned the SSD cache off this start, when it says (1.7.0).
+    off_reason: str | None = None
 
 
 class ActiveRequest(ApiModel):
@@ -899,10 +908,15 @@ class ProfilesUpdate(ApiModel):
 # Models -------------------------------------------------------------------------
 
 ModelFormat = Literal["mlx", "gguf", "legacy"]
-# The families Splash serves (splash/install/families.py `FAMILIES`, 1.4.1): Ornith-1.5-122B
+# The families Splash serves (splash/install/families.py `FAMILIES`, 1.7.2): Ornith-1.5-122B
 # is the Qwen3.5-122B-A10B family, a fine-tune of it.
 Family = Literal[
-    "Qwen3.8-27B", "Qwen3.6-35B-A3B", "Qwen3.5-122B-A10B", "Qwen3.8-Flash-Next", "Flint"
+    "Qwen3.8-27B",
+    "Qwen3.6-35B-A3B",
+    "Qwen3.5-122B-A10B",
+    "Qwen3.8-Flash-Next",
+    "Flint",
+    "Inkling-2-Mini",
 ]
 FAMILIES: tuple[str, ...] = get_args(Family)
 
@@ -1389,6 +1403,11 @@ class UsageRow(ApiModel):
     error_code: str | None = None
     prompt_tokens: int | None = None
     cached_tokens: int | None = None
+    # Splash 1.7.3: how far a cached state matched the prompt, where it was kept
+    # ("memory" or "disk"), and whether a state past it was lost. Null before it.
+    prefix_tokens: int | None = None
+    state_source: Literal["memory", "disk"] | None = None
+    lost_state: bool | None = None
     completion_tokens: int | None = None
     ttft_ms: float | None = None
     prompt_ms: float | None = None

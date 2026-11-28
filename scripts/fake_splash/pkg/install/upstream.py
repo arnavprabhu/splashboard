@@ -41,13 +41,11 @@ class Target:
 
 
 def check_model(target_format, vision_format, config, *, gguf_headers=None, draft=None):
-    """The family the "engine" finds config (a path) to describe. A family that
-    loads from a GGUF only refuses any other target with the engine's words
-    (ModelDescriptor.mm describeSourceModel)."""
-    family = signatures.check(json.loads(Path(config).read_text()))
-    if target_format != "gguf" and family.name in signatures.GGUF_ONLY:
-        raise models.ModelError(f"{family.name} loads from a GGUF only")
-    return family
+    """The family the "engine" finds config (a path) to describe. Every family loads
+    from a GGUF or a quantized safetensors checkpoint (Flint and Flash-Next gained
+    MLX checkpoints in 1.7.1); the format itself is checked further on
+    (ModelDescriptor.mm requireQuantization)."""
+    return signatures.check(json.loads(Path(config).read_text()))
 
 
 def inspect_target(repo, variant, language_only, scratch):
@@ -352,8 +350,9 @@ PROCESSOR_FILES = ("preprocessor_config.json", "processor_config.json")
 
 def _require_quantization(entry, label, module):
     """ModelDescriptor.mm `requireMlxQuantization` for one entry: an affine
-    format the kernels hold, mxfp4 4-bit in groups of 32 or nvfp4 4-bit in groups of
-    16. A module's entry that omits bits or group size takes its mode's default."""
+    format the kernels hold, mxfp4 4-bit in groups of 32, mxfp8 8-bit in groups of
+    32 or nvfp4 4-bit in groups of 16. A module's entry that omits bits or group size
+    takes its mode's default."""
     mode = entry.get("mode", "affine")
     if not isinstance(mode, str):
         raise models.ModelError(f"{label} mode must be a string")
@@ -367,17 +366,19 @@ def _require_quantization(entry, label, module):
             raise models.ModelError(f"{label} {key} must be a whole number")
         return int(value)
 
-    bits, group = number("bits", 4), number("group_size", 64 if affine else 16 if nvfp4 else 32)
+    bits = number("bits", 8 if mode == "mxfp8" else 4)
+    group = number("group_size", 64 if affine else 16 if nvfp4 else 32)
     if affine:
         ok = bits in AFFINE_BITS and group in AFFINE_GROUPS
     elif nvfp4:
         ok = bits == 4 and group == 16
     else:
-        ok = mode == "mxfp4" and bits == 4 and group == 32
+        # mlxFormat (SafetensorsImage.cpp): mxfp4 is 4-bit, mxfp8 8-bit, both by 32.
+        ok = (mode, bits, group) in (("mxfp4", 4, 32), ("mxfp8", 8, 32))
     if not ok:
         raise models.ModelError(
             f"{label} is {mode} {bits}-bit in groups of {group}; MLX weights load as affine 2, 3, 4, 5, 6 "
-            "or 8 bits in groups of 32, 64 or 128, or as mxfp4 or nvfp4"
+            "or 8 bits in groups of 32, 64 or 128, or as mxfp4, mxfp8 or nvfp4"
         )
 
 
@@ -457,11 +458,7 @@ def mlx_target(repo, language_only, scratch):
     ):
         _require_quantization_config(quantization_config)
     else:
-        raise models.ModelError(
-            "this model requires an MLX checkpoint (affine 2, 3, 4, 5, 6 or 8 bits in groups of 32, 64 or 128, "
-            "mxfp4 or nvfp4), an NVFP4 or FP8 checkpoint of Model Optimizer or compressed-tensors, or a "
-            "supported GGUF"
-        )
+        raise models.ModelError(models.MLX_CHECKPOINT_REQUIRED)
     files = {name: name for name in sorted(repo.files)}
     files.setdefault("config.json", "config.json")
     if language_only:

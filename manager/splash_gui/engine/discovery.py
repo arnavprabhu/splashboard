@@ -34,11 +34,16 @@ ENTRY_POINT_MARKER = "from splash_gui.cli import"
 # 1.6.0 reports /status schema 8, installs a split GGUF's parts from a repository's
 # root and picks a :VARIANT folder before a root file that only ends in the variant,
 # which the variant table follows, and its installer's helpers, which the model
-# checks call, changed their interface.
-SUPPORTED_MIN = (1, 6, 0)
-SUPPORTED_BELOW = (1, 7, 0)
-SUPPORTED_RANGE = ">=1.6.0 <1.7.0"
-# The lowest supported version as people read it, "1.6.0".
+# checks call, changed their interface. 1.7.0 to 1.7.3 add Inkling-2-Mini (a looped
+# MoE of 128 experts), `--activations`, `--cached-states`, `--max-concurrent-requests`,
+# `--reasoning-effort`, `--chat-template-file`, `--recalibrate-ane` and a UNIX socket
+# `--host`, the SSD cache's hourly and daily write totals and its read breakdown,
+# and give `--verify-rows` every family. Their installer's `select_vision` takes the
+# family, which the model checks reach through `inspect_target`.
+SUPPORTED_MIN = (1, 7, 3)
+SUPPORTED_BELOW = (1, 8, 0)
+SUPPORTED_RANGE = ">=1.7.3 <1.8.0"
+# The lowest supported version as people read it, "1.7.3".
 SUPPORTED_MIN_TEXT = ".".join(map(str, SUPPORTED_MIN))
 BREW_TIMEOUT_S = 10
 VERSION_TIMEOUT_S = 15

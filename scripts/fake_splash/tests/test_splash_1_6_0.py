@@ -12,15 +12,11 @@ from pathlib import Path
 from test_installer import install
 
 from conftest import chat_body
-from harness import PKG, SPLASH_BIN, FakeSplash, fake_env
+from harness import SPLASH_BIN, FakeSplash, fake_env
 
 DENSE = "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M"
 MOE = "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M"
 FLASH_NEXT = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0"
-
-
-def test_release_is_1_6_0():
-    assert json.loads((PKG / "release.json").read_text())["version"] == "1.6.0"
 
 
 def test_status_is_schema_8_with_the_memory_ledger(tmp_path):
@@ -36,7 +32,15 @@ def test_status_is_schema_8_with_the_memory_ledger(tmp_path):
         assert status["capabilities"] == {"max_context_tokens": status["maximum_context_tokens"]}
         # Where a first token's time went.
         parts = status["metrics"]["ttft_parts_ms"]
-        assert set(parts) == {"own_prefill", "claim_wait", "decode", "other_prefill", "rest"}
+        # unit_wait arrives with 1.7.3; the fake reports the newest shape.
+        assert set(parts) == {
+            "own_prefill",
+            "claim_wait",
+            "decode",
+            "other_prefill",
+            "unit_wait",
+            "rest",
+        }
         assert parts["own_prefill"]["samples"] == 1 and parts["claim_wait"]["samples"] == 0
         assert "prefill_ms" in status["metrics"]["decode_gap_causes"]
         # The two fields schema 8 removed.

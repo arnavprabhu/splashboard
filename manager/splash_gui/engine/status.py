@@ -1,4 +1,4 @@
-"""Tolerant readers for Splash's `/status` (schema 8, Splash 1.6.0).
+"""Tolerant readers for Splash's `/status` (schema 8, Splash 1.7.3).
 
 Splash requires readers to tolerate missing fields, so every getter
 returns None instead of raising.

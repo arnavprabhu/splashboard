@@ -1,0 +1,18 @@
+<!--
+  Release notes for 0.9.0 (TEMPLATE.html says how these are used).
+-->
+<h2>Splashboard 0.9.0</h2>
+<p>Splashboard now requires Splash 1.7.3. Update the engine with <code>brew upgrade incoai/tap/splash</code>, or from Settings → About.</p>
+<ul>
+  <li>Serves Inkling-2-Mini, Splash's newest model family: a 24-layer mixture of experts whose layers loop three times, with vision, a context of up to 1,010,000 tokens (its own window is 1,048,576), and a 990 MB speculative draft. The catalog offers the Unsloth GGUF and an MLX conversion, sized for a 24 GB Mac and up.</li>
+  <li>New settings: <b>Cached state format</b> (INT8 stores each cached recurrent state in about a quarter of the space, which restored states can differ slightly from; Exact keeps the state as it runs), <b>Activations</b> (Auto uses INT8 activations on M5 and later, about a quarter less time to a first token on long prompts, and answers can differ from earlier versions), <b>Requests at once</b> (1 to 8), a <b>Chat template file</b>, and a server-wide <b>Reasoning effort</b>.</li>
+  <li>Status shows where the SSD cache reads go, keeping streamed weights apart from spilled KV, and how much it wrote in the last hour and day. When the cache is off it now says why.</li>
+  <li>Status counts the cached states sitting idle beside the ones in use, and the Metal pipelines started while serving.</li>
+  <li>Dense models can recalibrate their Neural Engine prefill from Status, after the calibration fell back to the GPU.</li>
+  <li>Usage shows how much of a prompt came back from a cached state, whether it came from memory or the SSD cache, and when a state was lost and the prompt recomputed.</li>
+  <li>Splash 1.7.3 decodes faster: 1.46× the median on a Qwen3.8-27B, with cached recurrent states at 152.6 MiB down to 46.9 MiB. A cached state now runs through the last completed reply, so a follow-up usually reuses more of the conversation.</li>
+  <li>The engine can also listen on a UNIX socket (<code>--host unix:PATH</code>), and takes a chat template file and a reasoning effort for every request.</li>
+  <li>After the engine upgrade, each GGUF model's persistent SSD cache starts fresh once; MLX models keep theirs.</li>
+</ul>
+<p>Engine: <a href="https://github.com/incoai/splash">Splash</a> by inco.ai, 1.7.3 or newer (Homebrew <code>incoai/tap/splash</code>). Restart the server after upgrading Splash. Splashboard is not an inco.ai product.</p>
+<p>Splashboard is not notarized. On a first install, open it once from System Settings → Privacy &amp; Security → Open Anyway.</p>

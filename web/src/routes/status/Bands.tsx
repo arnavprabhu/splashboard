@@ -23,7 +23,7 @@ import { useApi } from '../../lib/use-api';
 import { engine, settings } from '../../store';
 import { liveSample, loadSystem, systemInfo } from '../../store/live';
 import { t } from '../../strings/bands';
-import { fetchApiKey, modelProfiles, releaseMemory } from './api';
+import { fetchApiKey, modelProfiles, recalibrateAnE, releaseMemory } from './api';
 import {
   FAILURE_FIELDS,
   STAGES,
@@ -304,6 +304,10 @@ export function MemoryBand({ raw, stopped }: BandsProps) {
             : t('bands.memory.metal_failed', { reason: String(rawGet(raw, 'metal.failure_reason') ?? '') })
           : null,
       accent: healthy === false,
+      meta:
+        (rawNum(raw, 'metal.pipelines_created_while_serving') ?? 0) > 0
+          ? t('bands.memory.metal_built', { n: count(rawNum(raw, 'metal.pipelines_created_while_serving')) })
+          : undefined,
     },
     weightsItem(raw),
   ];
@@ -448,6 +452,49 @@ export function StreamingBand({ raw, stopped }: BandsProps) {
 export const ANE_DISABLED_REASON = 'as given';
 const ANE_STATES = ['split', 'off', 'stopped'] as const;
 
+/** Whether "Recalibrate" applies: no split is running, so the calibration this Mac kept
+ * (no gain, a failure) is what stopped it. With the Neural Engine off there is none. */
+export function canRecalibrateAnE(raw: unknown): boolean {
+  const ane = rawGet(raw, 'ane_ffn');
+  if (!isRecord(ane) || ane.state === 'split') return false;
+  const serve = (settings.value?.settings.global?.serve ?? {}) as { disable_ane?: boolean };
+  return serve.disable_ane !== true;
+}
+
+/** Calibrate the Neural Engine's prefill split again (POST /engine/recalibrate-ane, Splash 1.7.1):
+ * the option goes to the next start alone, so a dense model whose calibration fell back to the
+ * GPU alone gets another chance. The manager's 409s are plain advice of its own. */
+export function RecalibrateAnEButton({ raw }: { raw: unknown }) {
+  const [busy, setBusy] = useState(false);
+  if (!canRecalibrateAnE(raw)) return null;
+  return (
+    <span class="cluster">
+      <button
+        type="button"
+        class="btn"
+        data-variant="text"
+        data-size="s"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await recalibrateAnE();
+            toast(t('bands.ane.recalibrate_toast'));
+          } catch (err) {
+            if (err instanceof ApiError && err.status === 409) toast(err.message);
+            else toastError(t('bands.ane.recalibrate_failed'), err);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? t('bands.ane.recalibrating') : t('bands.ane.recalibrate')}
+      </button>
+      <span class="meta">{t('bands.ane.recalibrate_hint')}</span>
+    </span>
+  );
+}
+
 export function NeuralEngineBand({ raw, stopped }: BandsProps) {
   const label = t('bands.ane.label');
   if (stopped) return <Stopped label={label} />;
@@ -493,6 +540,7 @@ export function NeuralEngineBand({ raw, stopped }: BandsProps) {
     <Section label={label} id="neural-engine">
       <div class="stack">
         <KeyValue items={items} label={label} />
+        <RecalibrateAnEButton raw={raw} />
         <p class="meta">{t('bands.ane.explainer')}</p>
       </div>
     </Section>
@@ -513,7 +561,10 @@ export function CacheBand({ raw, stopped }: BandsProps) {
   const persistent = rawGet(raw, 'disk.persistent') === true;
   // Why Splash turned the SSD cache, or only its persistence, off this start.
   const notices = viewOf(engine.value?.view).notices;
-  const diskOff = diskOn ? null : cacheOffReason(notices, 'disk_cache_off');
+  // Splash names the reason in /status from 1.7.0; before that it came from a notice.
+  const offReasonRaw = rawGet(raw, 'disk.off_reason');
+  const offReason = typeof offReasonRaw === 'string' && offReasonRaw !== '' ? offReasonRaw : null;
+  const diskOff = diskOn ? null : (offReason ?? cacheOffReason(notices, 'disk_cache_off'));
   const persistentOff = persistent ? null : cacheOffReason(notices, 'persistent_cache_off');
   const checkpoints = checkpointEntries(rawGet(raw, 'state'))
     .map(([k, v]) => `${k.replace(/_/g, ' ')} ${k.endsWith('bytes') ? formatBytes(v) : formatCount(v)}`)
@@ -543,7 +594,15 @@ export function CacheBand({ raw, stopped }: BandsProps) {
           n: count(rawNum(raw, 'kv.window.trimmed_pages')),
         })
       : null,
-    t('bands.cache.states', { n: count(rawNum(raw, 'state.entries')), u: count(rawNum(raw, 'state.in_use')), b: bytes(rawNum(raw, 'state.bytes')) }),
+    t('bands.cache.states', {
+      n: count(rawNum(raw, 'state.entries')),
+      u: count(rawNum(raw, 'state.in_use')),
+      i: count(rawNum(raw, 'state.idle_cached_cells')),
+      b: bytes(rawNum(raw, 'state.bytes')),
+    }),
+    (rawNum(raw, 'cache.lost_state_misses') ?? 0) > 0
+      ? t('bands.cache.lost', { n: count(rawNum(raw, 'cache.lost_state_misses')) })
+      : null,
     checkpoints ? t('bands.cache.checkpoints', { list: checkpoints }) : null,
     t('bands.cache.evictions', { n: count(rawNum(raw, 'state.in_use_evictions')) }),
   ];
@@ -613,8 +672,20 @@ export function CacheBand({ raw, stopped }: BandsProps) {
                 </span>
                 <span>
                   {t('bands.cache.wear', { r: bytes(rawNum(raw, 'disk.read_bytes')), w: bytes(rawNum(raw, 'disk.written_bytes')) })}
+                  {(rawNum(raw, 'disk.spilled_kv_read_bytes') ?? 0) > 0 &&
+                    ` · ${t('bands.cache.wear_kv', { v: bytes(rawNum(raw, 'disk.spilled_kv_read_bytes')) })}`}
+                  {(rawNum(raw, 'disk.weights_read_bytes') ?? 0) > 0 &&
+                    ` · ${t('bands.cache.wear_weights', { v: bytes(rawNum(raw, 'disk.weights_read_bytes')) })}`}
                   {(rawNum(raw, 'disk.writes_deferred_ms') ?? 0) > 0 && ` · ${t('bands.cache.deferred', { v: formatMs(rawNum(raw, 'disk.writes_deferred_ms')) })}`}
                 </span>
+                {(rawNum(raw, 'disk.written_last_hour_bytes') ?? 0) > 0 && (
+                  <span>
+                    {t('bands.cache.written_recent', {
+                      h: bytes(rawNum(raw, 'disk.written_last_hour_bytes')),
+                      d: bytes(rawNum(raw, 'disk.written_last_day_bytes')),
+                    })}
+                  </span>
+                )}
               </span>
             ) : (
               <span class="band-lines">
@@ -686,7 +757,11 @@ export function SchedulerBand({ raw, stopped }: BandsProps) {
   if (stopped) return <Stopped label={t('bands.sched.label')} />;
   const n = (p: string) => count(rawNum(raw, p));
   const oldest = rawNum(raw, 'admission.oldest_wait_ms');
-  const widths = (['b1', 'b2', 'b3', 'b4'] as const).map((w) => [w, rawNum(raw, `scheduler.decode_batches_by_width.${w}`)] as const);
+  // Up to 8 requests decode at once since 1.7.1 (`--max-concurrent-requests`): Splash
+  // reports a count for every width it can use, and b1 to b4 always.
+  const widths = Array.from({ length: 8 }, (_, i) => `b${i + 1}` as const)
+    .map((w) => [w, rawNum(raw, `scheduler.decode_batches_by_width.${w}`)] as const)
+    .filter(([, v], i) => v !== null || i < 4);
   const maxWidth = Math.max(1, ...widths.map(([, v]) => v ?? 0));
   const list = widths.map(([w, v]) => `${w} ${count(v)}`).join(' · ');
   return (

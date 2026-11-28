@@ -75,10 +75,22 @@ TEXT: dict[str, tuple[tuple[str, object], ...]] = {
         ("num_experts", 256),
         ("num_experts_per_tok", 6),
     ),
+    # inkling2_loop_text (Inkling2Loop.hpp, 1.7.2): 24 weight layers, 12 of them
+    # applied three times (48), 24 Q heads of 8 KV heads at 128, 128 experts of 8 a
+    # token, and a window of 1,048,576 tokens.
+    "Inkling-2-Mini": (
+        ("model_type", "inkling2_loop_text"),
+        ("max_position_embeddings", 1048576),
+        ("hidden_size", 2304),
+        ("num_hidden_layers", 24),
+        ("vocab_size", 201024),
+        ("num_attention_heads", 24),
+        ("num_key_value_heads", 8),
+        ("head_dim", 128),
+        ("num_experts", 128),
+        ("num_experts_per_tok", 8),
+    ),
 }
-# The families whose layout loads no safetensors checkpoint, only a GGUF
-# (Qwen4Exp.hpp and Flint.hpp `loadsSafetensors = false`).
-GGUF_ONLY = frozenset({"Qwen3.8-Flash-Next", "Flint"})
 # The families whose config is flat, the text model's keys at its top level
 # (Flint.hpp `flatConfig`).
 FLAT = frozenset({"Flint"})
@@ -131,6 +143,14 @@ DRAFT: dict[str, tuple[tuple[str, object], ...]] = {
         ("num_hidden_layers", 5),
         ("hidden_size", 2048),
         ("vocab_size", 150144),
+        ("intermediate_size", 6144),
+    ),
+    # incoai/Inkling-2-Mini-DFlash2, whose hidden size is its target's.
+    "Inkling-2-Mini": (
+        *_DFLASH2,
+        ("num_hidden_layers", 5),
+        ("hidden_size", 2304),
+        ("vocab_size", 201024),
         ("intermediate_size", 6144),
     ),
 }

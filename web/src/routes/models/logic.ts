@@ -412,11 +412,14 @@ export function catalogSeed(memoryBytes = 0): Catalog {
           { format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/Qwen3.6-35B-A3B-GGUF', 'Qwen3.6-35B-A3B', 'gguf', t('models.seed.moe_gguf'))] },
         ],
       },
-      // Text only and GGUF only (Splash 1.4.1).
+      // Text only (Splash 1.4.1), from a GGUF or, from 1.7.1, an MLX checkpoint.
       {
         family: 'Flint',
         label: t('models.catalog.family.flint'),
-        groups: [{ format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/flint-GGUF', 'Flint', 'gguf', t('models.seed.flint_gguf'))] }],
+        groups: [
+          { format: 'mlx', label: t('models.format.mlx'), entries: [entry('mlx-community/flint-mixed-3-4bit', 'Flint', 'mlx', t('models.seed.flint_mlx'))] },
+          { format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/flint-GGUF', 'Flint', 'gguf', t('models.seed.flint_gguf'))] },
+        ],
       },
       // Ornith-1.5-122B, a fine-tune of Qwen3.5-122B-A10B (Splash 1.4.1).
       {
@@ -427,11 +430,16 @@ export function catalogSeed(memoryBytes = 0): Catalog {
           { format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/Ornith-1.5-122B-GGUF', 'Qwen3.5-122B-A10B', 'gguf', t('models.seed.ornith_gguf'))] },
         ],
       },
-      // Loads from GGUFs only, so it has no MLX group.
+      // GGUF or, from 1.7.1, an MLX checkpoint; every GGUF of it is split by variant.
       {
         family: 'Qwen3.8-Flash-Next',
         label: t('models.catalog.family.flash_next'),
         groups: [
+          {
+            format: 'mlx',
+            label: t('models.format.mlx'),
+            entries: [entry('mlx-community/Qwen3.8-Flash-Next-4bit', 'Qwen3.8-Flash-Next', 'mlx', t('models.seed.flash_next_mlx'))],
+          },
           {
             format: 'gguf',
             label: t('models.format.gguf'),
@@ -441,6 +449,16 @@ export function catalogSeed(memoryBytes = 0): Catalog {
               entry('ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF', 'Qwen3.8-Flash-Next', 'gguf', t('models.seed.flash_next_coder')),
             ],
           },
+        ],
+      },
+      // Inkling-2-Mini, Splash 1.7.2's looped MoE, with vision from its projector or
+      // its own tower (1.7.3).
+      {
+        family: 'Inkling-2-Mini',
+        label: t('models.catalog.family.inkling'),
+        groups: [
+          { format: 'mlx', label: t('models.format.mlx'), entries: [entry('mlx-community/Inkling-2-Mini-4bit', 'Inkling-2-Mini', 'mlx', t('models.seed.inkling_mlx'))] },
+          { format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/Inkling-2-Mini-GGUF', 'Inkling-2-Mini', 'gguf', t('models.seed.inkling_gguf'))] },
         ],
       },
     ],

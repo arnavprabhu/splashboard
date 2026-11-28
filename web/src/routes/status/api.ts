@@ -28,6 +28,10 @@ export const stopEngine = () => api.post<EngineView>('/engine/stop');
 export const restartEngine = (force = false) => api.post<EngineView>(force ? '/engine/restart?force=true' : '/engine/restart');
 /** Gives the weights' memory back now; the next request restores them. 409 while busy or with no model. */
 export const releaseMemory = () => api.post<MemoryReleased>('/engine/release-memory');
+/** Restarts so the engine calibrates the Neural Engine's share of long prompts again (a dense model
+ * only). 409 when it has no such pass to calibrate or when --disable-ane is on. */
+export const recalibrateAnE = (force = false) =>
+  api.post<EngineView>(force ? '/engine/recalibrate-ane?force=true' : '/engine/recalibrate-ane');
 /** Raw Splash /status (schema 6, any shape); 503 while the engine is not running. */
 export const rawStatus = (signal?: AbortSignal) => api.get<Record<string, unknown>>('/engine/status', undefined, signal);
 

@@ -170,7 +170,7 @@ def fake_engine() -> EngineInfo:
         found=True,
         cli=Path("/opt/homebrew/opt/splash/bin/splash"),
         source="brew",
-        version="1.6.0",
+        version="1.7.3",
         version_tuple=(1, 4, 1),
         support="supported",
         pkg=Path("/nonexistent/pkg"),

@@ -36,7 +36,7 @@ import socket
 import time
 from collections import deque
 from collections.abc import AsyncIterator, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -209,6 +209,8 @@ class Supervisor:
         self._shutting_down = False
         # Operations that must not race an engine start (a model delete, a KV clear).
         self._holds: list[str] = []
+        # Engine options for the next start only (`--recalibrate-ane`).
+        self._one_shot: list[str] = []
 
     # Lifecycle of the supervisor itself -------------------------------------------
 
@@ -571,6 +573,31 @@ class Supervisor:
             await self._spawn(model)
             return self.view()
 
+    async def recalibrate_ane(self, *, force: bool = False) -> EngineView:
+        """Restart the engine so it calibrates the Neural Engine's share of long
+        prompts again (`--recalibrate-ane`), instead of taking the one this Mac kept.
+        The option goes to that start alone."""
+        if self.app.settings.current.global_.serve.disable_ane:
+            raise ApiError(
+                409,
+                "The Neural Engine is off (--disable-ane), so there is none to calibrate",
+                "neural_engine_disabled",
+            )
+        if cat.family_guess(self.model or "") not in cat.DENSE_FAMILIES:
+            raise ApiError(
+                409,
+                f"{self.model} has no Neural Engine pass to calibrate: only a dense "
+                "model prefill (Qwen3.8-27B) uses one",
+                "no_neural_engine_pass",
+            )
+        self._one_shot.append("--recalibrate-ane")
+        try:
+            return await self.restart(force=force)
+        except BaseException:
+            with contextlib.suppress(ValueError):
+                self._one_shot.remove("--recalibrate-ane")
+            raise
+
     def _check_install(self, force: bool) -> None:
         """A load of another model or a restart stops a `splash serve` that is
         downloading files; the hub Splash bundles cannot continue the file in progress,
@@ -663,6 +690,10 @@ class Supervisor:
             self.error = EngineError(kind="other", code="invalid_settings", message=str(error))
             self._set("failed")
             raise ApiError(422, str(error), "invalid_settings") from None
+        if self._one_shot:
+            # Options for this start alone, which no setting holds.
+            spec = replace(spec, argv=(*spec.argv, *self._one_shot))
+            self._one_shot.clear()
         for directory in spec.directories:
             ensure_private_dir(directory)
         self.model = model

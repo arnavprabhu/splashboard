@@ -564,7 +564,7 @@ class Models:
             repo_id,
             variants,
             self.state.memory_bytes(),
-            vision=cat.projector(files) is not None,
+            vision=cat.projector(files, cat.family_guess(repo_id)) is not None,
             preset_model=self.preset_pick(),
         )
         return next((v for v in variants if v.name == name), None)
@@ -722,7 +722,7 @@ class Models:
         memory = self.state.memory_bytes()
         # The catalog's memory estimate, so a variant's fit is the same here, in
         # the catalog and in the recommendation (`cat.default_variant`).
-        projector = cat.projector(repo.files)
+        projector = cat.projector(repo.files, cat.family_guess(repo_id))
         repo_vision = projector is not None
         # The family Splash found, else the name's guess: it decides whether a variant
         # too large to load whole can stream its experts from the SSD.
@@ -1064,7 +1064,7 @@ class Models:
                             repo,
                             cat.gguf_variants(repo, info.files) if info is not None else [],
                             memory,
-                            vision=info is not None and cat.projector(info.files) is not None,
+                            vision=info is not None and cat.projector(info.files, fam) is not None,
                             preset_model=pick_model,
                             family=fam,
                         )

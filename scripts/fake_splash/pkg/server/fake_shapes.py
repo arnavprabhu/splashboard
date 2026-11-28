@@ -7,6 +7,8 @@ tool-policy and thinking-codec objects replaced by plain fields of FakeJob.
 Splash 1.6.0 moved these builders into one module per API
 (splash/server/dialects/), with the Messages and /v1/systemone error dialects,
 which are copied here from dialects/anthropic.py and dialects/scoring.py.
+Splash 1.7.3 builds them from server/backend.py's CacheInfo and NativeResult,
+whose fields this mirrors.
 Keep these in step with the engine."""
 
 from __future__ import annotations
@@ -28,6 +30,21 @@ class CacheInfo:
     # server/backend.py CacheInfo (1.3.2): KV read from blocks another request
     # computed, past the cached prefix.
     deduplicated_tokens: int = 0
+    # server/backend.py CacheInfo (1.7.3): the state the request resumed from,
+    # its tokens, where it was (memory, disk or nowhere) and whether a state past
+    # it was lost. The copied metrics.py writes them into usage.
+    prefix_tokens: int = 0
+    state_source: str | None = None
+    lost_state: bool = False
+
+    def reuse(self) -> dict:
+        """server/backend.py CacheInfo.reuse: the usage fields that say what the
+        request reused."""
+        return {
+            "prefix_tokens": self.prefix_tokens,
+            "state_source": self.state_source,
+            "lost_state": self.lost_state,
+        }
 
 
 @dataclass

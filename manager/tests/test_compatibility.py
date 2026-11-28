@@ -29,7 +29,7 @@ MLX_7BIT = "mlx-community/Qwen3.6-35B-A3B-7bit"
 LEGACY = "incoai/Qwen3.6-35B-A3B-Splash"
 PLAIN_MLX = (
     "Splash runs MLX models quantized as affine 2, 3, 4, 5, 6 or 8 bits "
-    "(groups of 32, 64 or 128), mxfp4 or nvfp4, and NVFP4 or FP8 checkpoints "
+    "(groups of 32, 64 or 128), mxfp4, mxfp8 or nvfp4, and NVFP4 or FP8 checkpoints "
     "from Model Optimizer or compressed-tensors."
 )
 
@@ -814,7 +814,7 @@ def test_only_an_explicit_ssd_cache_size_costs_state_staging() -> None:
     assert staged - base == 153 * 1024**2
 
 
-# --- Qwen3.8-Flash-Next: split GGUFs in variant folders, GGUF only ------------
+# --- Qwen3.8-Flash-Next: split GGUFs in variant folders, GGUF or MLX -----------
 
 FLASH_NEXT = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
 FLASH_NEXT_UNSLOTH = "unsloth/Qwen3.8-Flash-Next-GGUF"
@@ -860,24 +860,28 @@ def test_a_root_mtp_head_is_no_variant_and_no_longer_hides_its_folder(hub_harnes
     assert result["recommended_variant"] == "UD-Q2_K_XL"
 
 
-def test_a_flash_next_safetensors_checkpoint_is_refused_with_the_plain_line(hub_harness):
-    from splash_gui.models import compat
-
+def test_a_flash_next_mlx_checkpoint_checks_compatible(hub_harness):
+    """Splash 1.7.1 loads Flash-Next from an MLX checkpoint, where 1.4.1 refused it."""
     result = inspect(hub_harness(), FLASH_NEXT_MLX)
-    assert result["compatible"] is False and result["badge"] == "incompatible"
-    assert result["reason"] == compat.GGUF_ONLY.format(family="Qwen3.8-Flash-Next")
-    assert result["reason_detail"] == "Qwen3.8-Flash-Next loads from a GGUF only"
+    assert result["compatible"] is True and result["badge"] != "incompatible"
+    assert result["family"] == "Qwen3.8-Flash-Next" and result["format"] == "mlx"
+    assert result["draft"] == "incoai/Qwen3.8-Flash-Next-DFlash2"
 
 
-def test_the_catalog_lists_flash_next_as_gguf_only(hub_harness):
+def test_the_catalog_lists_flash_next_from_an_mlx_checkpoint_and_a_gguf(hub_harness):
     harness = hub_harness()
     harness.state.memory_bytes = lambda: 64 * 1024**3
     catalog = harness.client.get("/api/admin/catalog").json()
     family = next(f for f in catalog["families"] if f["family"] == "Qwen3.8-Flash-Next")
     assert family["label"] == "Qwen3.8-Flash-Next MoE"
-    assert [g["format"] for g in family["groups"]] == ["gguf"]
+    assert [g["format"] for g in family["groups"]] == ["mlx", "gguf"]
     rows = {e["id"]: e for g in family["groups"] for e in g["entries"]}
-    assert set(rows) == {FLASH_NEXT, FLASH_NEXT_UNSLOTH, FLASH_NEXT_CODER}
+    assert set(rows) == {
+        FLASH_NEXT,
+        FLASH_NEXT_UNSLOTH,
+        FLASH_NEXT_CODER,
+        "mlx-community/Qwen3.8-Flash-Next-4bit",
+    }
     ista = rows[FLASH_NEXT]
     assert {v["name"] for v in ista["variants"]} == {"Q2_0", "IQ2_XS"}
     assert ista["download_bytes"], "the draft's size is known, so the total is"
@@ -930,14 +934,6 @@ def test_the_catalog_s_selection_rules_match_splash_s(tmp_path):
         assert chosen == ([root] if root else folder), (files, variant)
         listed = {v.name: v for v in cat.gguf_variants(FLASH_NEXT_UNSLOTH, dict.fromkeys(files, 1))}
         assert (listed[variant].unloadable is None) == (chosen == folder)
-
-
-def test_a_gguf_only_refusal_gets_a_plain_line():
-    from splash_gui.models import compat
-
-    reason, detail = compat.explain_refusal("Qwen3.8-Flash-Next loads from a GGUF only")
-    assert reason == compat.GGUF_ONLY.format(family="Qwen3.8-Flash-Next")
-    assert detail == "Qwen3.8-Flash-Next loads from a GGUF only"
 
 
 def test_a_split_repository_gets_time_for_every_part():

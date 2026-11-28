@@ -603,7 +603,30 @@ function RequestLog({
       ),
     },
     { key: "in", label: t("usage.history.l.in"), align: "right", render: (r) => num(r.prompt_tokens) },
-    { key: "cached", label: t("usage.history.l.cached"), align: "right", render: (r) => num(r.cached_tokens) },
+    {
+      key: "cached",
+      label: t("usage.history.l.cached"),
+      align: "right",
+      render: (r) => {
+        const cached = typeof r.cached_tokens === "number";
+        const title =
+          cached && r.prefix_tokens != null
+            ? t("usage.history.l.reuse_title", { prefix: num(r.prefix_tokens), cached: num(r.cached_tokens) })
+            : undefined;
+        return (
+          <span class="tnum" title={title}>
+            {num(r.cached_tokens)}
+            {cached && r.state_source != null && (
+              <span class="mute">
+                {" · "}
+                {r.state_source === "disk" ? t("usage.history.l.ssd") : t("usage.history.l.memory")}
+              </span>
+            )}
+            {cached && r.lost_state === true && <span class="mute">{" · "}{t("usage.history.l.lost")}</span>}
+          </span>
+        );
+      },
+    },
     { key: "out", label: t("usage.history.l.out"), align: "right", render: (r) => num(r.completion_tokens) },
     { key: "ttft", label: t("usage.history.l.ttft"), align: "right", render: (r) => formatMs(r.ttft_ms) },
     { key: "dur", label: t("usage.history.l.dur"), align: "right", render: (r) => formatMs(r.duration_ms) },

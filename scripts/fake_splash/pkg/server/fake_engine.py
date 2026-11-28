@@ -80,7 +80,17 @@ EXPERT_LAYERS = {"Qwen3.6-35B-A3B": 40, "Qwen3.8-Flash-Next": 48, "Qwen3.5-122B-
 FAMILY_GEOMETRY = {
     "Qwen3.5-122B-A10B": (12, 2, 256, 74_000 * MIB, 1_780 * MIB),
     "Flint": (49, 4, 128, 23_300 * MIB, 770 * MIB),
+    # Twenty-four weight layers, twelve of them (6 to 17) applied three times: 48
+    # applications, each attending over 8 KV heads of 128 (Inkling2Loop.hpp).
+    "Inkling-2-Mini": (48, 8, 128, 25_000 * MIB, 950 * MIB),
 }
+# Inkling-2-Mini slides over 1023 tokens in 40 of its 48 applications
+# (Inkling2Loop.hpp `slidingWindow` 1024, `slidingWeightLayers`).
+INKLING_WINDOWED_LAYERS = 40
+INKLING_WINDOW_PAGES = 32  # 1023 tokens, a page of 32
+# Its window is 1,048,576 tokens and it has no RoPE to stretch; what it serves is
+# the ceiling every family stays within (Inkling2Loop.hpp `nativeContextTokens`).
+INKLING_CONTEXT_TOKENS = MAX_YARN_CONTEXT_TOKENS
 FLINT_WINDOWED_LAYERS = 35
 FLINT_WINDOW_PAGES = 16  # kv::Layout::windowPages for a 512-token window
 # Flint's context is its native window: its full layers have no RoPE for YaRN
@@ -332,6 +342,14 @@ class ServeSettings:
     ple_memory: int | str | None = None
     sparse_kv_memory: int | None = None
     verify_rows: str = "auto"
+    # 1.7.3's --reasoning-effort, the effort every request is served with (it
+    # cannot go with --default-reasoning-effort); --cached-states, --activations,
+    # --max-concurrent-requests and --chat-template-file.
+    reasoning_effort: str | None = None
+    cached_states: str = "int8"
+    activations: str = "auto"
+    max_concurrent_requests: int = 4
+    chat_template_file: str | None = None
 
     @property
     def cache_disk_quota(self) -> int:
@@ -364,6 +382,8 @@ def _family(model: str) -> str:
     name = model.lower()
     if "flint" in name:
         return "Flint"
+    if "inkling" in name:
+        return "Inkling-2-Mini"
     # Ornith-1.5-122B is a fine-tune of Qwen3.5-122B-A10B, and that family (1.4.1).
     if "122b" in name:
         return "Qwen3.5-122B-A10B"
@@ -378,6 +398,12 @@ def _flint(model: str) -> bool:
 
 def _head_dimension(model: str) -> int:
     return FAMILY_GEOMETRY.get(_family(model), (0, 0, HEAD_DIMENSION))[2]
+
+
+def _inkling(model: str) -> bool:
+    """Inkling-2-Mini (1.7.2): a MoE of 128 experts whose 24 weight layers apply 48
+    times, 40 of them over a sliding window, with vision and its own reasoning."""
+    return _family(model) == "Inkling-2-Mini"
 
 
 def _flash_next(model: str) -> bool:
@@ -483,6 +509,11 @@ class MemoryPlan:
         if geometry is not None:
             self.attention_layers, self.kv_heads, self.head_dimension = geometry[:3]
         self.flint = family == "Flint"
+        self.inkling = family == "Inkling-2-Mini"
+        # A target whose layers slide over a window (Flint's 35 of 49, Inkling's 40
+        # of 48): its pages give up their K/V once every window has passed them.
+        self.windowed = self.flint or self.inkling
+        self.window_pages = FLINT_WINDOW_PAGES if self.flint else INKLING_WINDOW_PAGES
         self.kv_format = settings.kv_format
         physical = config.physical_memory
         recommended = int(physical * 0.75)
@@ -553,11 +584,13 @@ class MemoryPlan:
             automatic = min(automatic or config.auto_context, config.auto_context)
         self.automatic_context = automatic
         self.page_bytes = page
-        # A Flint page gives up its windowed layers' K/V once every window has
-        # passed it (1.4.1 "Sliding windows"): a Slim page keeps the 14 others.
-        full_layers = self.attention_layers - FLINT_WINDOWED_LAYERS
-        self.slim_page_bytes = page * full_layers // self.attention_layers if self.flint else 0
-        self.window_floor_pages = FLINT_WINDOW_PAGES + PREFILL_TOKEN_BUDGET // KV_PAGE_TOKENS + 1
+        # A windowed page gives up its sliding layers' K/V once every window has
+        # passed it (1.4.1 "Sliding windows"): a Slim page keeps the others' (14 of
+        # Flint's 49 applications, 8 of Inkling's 48).
+        windowed_layers = FLINT_WINDOWED_LAYERS if self.flint else INKLING_WINDOWED_LAYERS
+        full_layers = self.attention_layers - windowed_layers
+        self.slim_page_bytes = page * full_layers // self.attention_layers if self.windowed else 0
+        self.window_floor_pages = self.window_pages + PREFILL_TOKEN_BUDGET // KV_PAGE_TOKENS + 1
         # 1.4.0: the streamed stores (--ple-memory, --expert-memory), a
         # Flash-Next target's KV on the SSD cache, and what bounds the context
         # (MemoryPlan.cpp ContextBounds). Auto streams Flash-Next's table and
@@ -578,6 +611,8 @@ class MemoryPlan:
         window = max(MAX_CONTEXT_TOKENS, settings.max_context or 0)
         if self.flint:
             window = FLINT_CONTEXT_TOKENS
+        elif self.inkling:
+            window = INKLING_CONTEXT_TOKENS
         resident = min(window, max(0, self.breakdown.kv_capacity_tokens - SPECULATIVE_SCRATCH_TOKENS))
         spilled = window if self.spills else 0
         disk = spill_room(settings, config) // SPILL_BYTES_PER_TOKEN if self.spills else 0
@@ -595,7 +630,8 @@ class MemoryPlan:
         # YaRN past the native window (Status.cpp appendRopeScaling).
         self.rope_scaling = (
             {"type": "yarn", "factor": window / MAX_CONTEXT_TOKENS, "original_context_tokens": MAX_CONTEXT_TOKENS}
-            if window > MAX_CONTEXT_TOKENS
+            # Inkling-2-Mini has no RoPE to stretch: its window is its own.
+            if window > MAX_CONTEXT_TOKENS and not self.inkling
             else None
         )
 
@@ -637,6 +673,9 @@ class MemoryPlan:
         # 1.6.0 (schema 8) dropped resident_kv_bytes and added what the plan holds
         # back for the host.
         budget["host_held_back_bytes"] = 0
+        # 1.7.0: the context four lanes would serve where this start, with more lanes
+        # asked, serves less; zero when it serves as much.
+        budget["default_lanes_context_tokens"] = 0
         budget["context_bounds"] = dict(self.context_bounds)
         if self.flint:
             # MemoryPlan.cpp toStatusJson (1.4.1): a windowed target's Slim page and
@@ -1135,18 +1174,18 @@ class FakeEngine:
         Full ones those a window or a state's tail keeps, the rest Slim; absent for
         other targets."""
         plan = self.plan
-        if plan is None or not plan.flint:
+        if plan is None or not plan.windowed:
             return {}
-        full = min(pages_used, FLINT_WINDOW_PAGES * max(1, self.c["publications"]))
+        full = min(pages_used, plan.window_pages * max(1, self.c["publications"]))
         slim = max(0, pages_used - full)
         return {
             "window": {
-                "window_pages": FLINT_WINDOW_PAGES,
+                "window_pages": plan.window_pages,
                 "trim": True,
                 "full_pages": full,
                 "slim_pages": slim,
                 "slim_bytes": slim * plan.slim_page_bytes,
-                "pinned_blocks": min(full, FLINT_WINDOW_PAGES * len(self.prefix_cache)),
+                "pinned_blocks": min(full, plan.window_pages * len(self.prefix_cache)),
                 "trimmed_pages": slim,
                 "upgrades": 0,
                 "refused_states": 0,
@@ -1630,6 +1669,11 @@ class FakeEngine:
         """The reasoning pieces, content pieces and tool calls (name, args)."""
         cfg = self.config
         thinking = (job.thinking and cfg.reasoning != "never") or cfg.reasoning == "always"
+        # --reasoning-effort serves every request with its effort, whatever the
+        # request asked; none turns thinking off.
+        effort = self.settings.reasoning_effort
+        if effort is not None and cfg.reasoning not in ("never", "always"):
+            thinking = effort != "none"
         flint = _flint(self.settings.model)
         if flint and cfg.reasoning not in ("never", "always"):
             # Flint (1.4.1) decides each turn whether to reason, whatever the request
@@ -1637,8 +1681,10 @@ class FakeEngine:
             thinking = len(job.last_user.split()) >= 4
         reasoning = fake_text.reasoning_pieces(job.last_user) if thinking else []
         # A model that opens its reasoning itself never starts in one, so a budget
-        # caps nothing for it (DEVELOPMENT.md, 1.4.1).
-        if job.thinking_token_budget is not None and not flint:
+        # caps nothing for it (DEVELOPMENT.md, 1.4.1; chat_format.py
+        # `prompt_switches_reasoning`, which Inkling-2-Mini's template also leaves
+        # false).
+        if job.thinking_token_budget is not None and not (flint or _inkling(self.settings.model)):
             # A thinking budget (1.3.2) closes the thinking after that many tokens.
             reasoning = reasoning[: job.thinking_token_budget]
         tools = job.tools or []
@@ -1918,7 +1964,13 @@ class FakeEngine:
             first_token_to_done_ms=(done - first) * 1000.0,
             request_wall_ms=(done - received) * 1000.0,
             prefill_tokens=len(job.prompt_tokens) - matched,
-            cache=CacheInfo("hit" if matched else "miss", matched, 0),
+            cache=CacheInfo(
+                "hit" if matched else "miss",
+                matched,
+                0,
+                prefix_tokens=matched,
+                state_source="memory" if matched else None,
+            ),
             first_token_batch_tokens=1 if completion else 0,
             drafted_tokens=cycles * 4,
             accepted_draft_tokens=accepted,
@@ -2011,7 +2063,13 @@ class FakeEngine:
                     0.0,
                     (done - received) * 1000.0,
                     len(job.prompt_tokens) - matched,
-                    CacheInfo("hit" if matched else "miss", matched, 0),
+                    CacheInfo(
+                        "hit" if matched else "miss",
+                        matched,
+                        0,
+                        prefix_tokens=matched,
+                        state_source="memory" if matched else None,
+                    ),
                     option_logits=logits,
                 ),
             )
@@ -2203,6 +2261,10 @@ class FakeEngine:
             },
             "spill_moves": spilled,
             "unspills": 0,
+            # 1.7.0: pages let go without a restore (a request's end or memory
+            # pressure), the rounds that released them and the rewrites of one.
+            "releases": 0,
+            "released_pages": 0,
             "rewrites": 0,
             "restores": {"index_pages": 0, "whole_pages": 0, "ms": _latency(0.0, 0)},
             "quota": {
@@ -2366,6 +2428,9 @@ class FakeEngine:
                 "growth_allowed": pressure == "normal",
                 "denied_reservations": c["denied_reservations"],
                 "system_pressure": pressure,
+                # 1.7.0: the governor's count checks of what it charged: the runs it
+                # covered, those it counted twice, and those a release cut short.
+                "count_checks": {"covered": 0, "overcounted": 0, "short_releases": 0},
                 "host_measurement_valid": True,
                 "host_available_bytes": cfg.host_available,
                 "host_reserve_bytes": 4 * GIB,
@@ -2452,6 +2517,8 @@ class FakeEngine:
                 "bytes": len(self.prefix_cache) * (b.lane_state_bytes if b else 0),
                 "allocated_bytes": state_bytes,
                 "active_lanes": c["prefilling"] + c["decoding"],
+                # 1.7.3: cached cells no request holds, which a restore reuses.
+                "idle_cached_cells": 0,
                 "idle_gdn_cells": 0,
                 "idle_draft_rings": 0,
                 "idle_context_windows": 0,
@@ -2481,6 +2548,14 @@ class FakeEngine:
                 "writes_deferred_ms": round(c["spilled_tokens"] * 0.002, 3),
                 "read_bytes": c["disk_read_bytes"],
                 "written_bytes": c["disk_written_bytes"],
+                # 1.7.0 splits the reads the tier made by what it read, and counts
+                # what it wrote in the last hour and day (Status.cpp appendDisk).
+                # The fake reads spilled K/V only, and writes for the length of a
+                # test, so its hour and day hold its whole session.
+                "spilled_kv_read_bytes": c["disk_read_bytes"],
+                "weights_read_bytes": 0,
+                "written_last_hour_bytes": c["disk_written_bytes"],
+                "written_last_day_bytes": c["disk_written_bytes"],
                 "kv_blocks": disk_used // page if page else 0,
                 "kv_bytes": disk_used,
                 "kv_demotions": c["kv_demotions"],
@@ -2604,6 +2679,8 @@ class FakeEngine:
                     "claim_wait": _latency(0.0, 0),
                     "decode": _latency(round(_percentile(ttft, 0.5) * 0.05, 3), len(ttft)),
                     "other_prefill": _latency(0.0, 0),
+                    # 1.7.3: the time the request waited for a decode unit.
+                    "unit_wait": _latency(0.0, 0),
                     "rest": _latency(round(_percentile(ttft, 0.5) * 0.05, 3), len(ttft)),
                 },
                 "decode_gap_ms": _latency(_percentile(itl, 0.5), len(itl)),
@@ -2636,11 +2713,25 @@ class FakeEngine:
                 "decode_b3": True,
                 "decode_b4": True,
                 "composite_state_restore": True,
+                # 1.7.0: a prefill that ran the row classes the start uses.
+                "prefill_row_classes": True,
                 "memory_limited_steps": [],
                 "detail": "",
             },
-            "metal": {"healthy": metal_ok, "failure_reason": ""},
+            "metal": {
+                "healthy": metal_ok,
+                "failure_reason": "",
+                # 1.7.0: pipelines the engine built after warmup, which cost a stall.
+                "pipelines_created_while_serving": 0,
+            },
         }
+        if not self.disk_open:
+            # Status.cpp appendDisk (1.7.0): why the start left the SSD cache off,
+            # written only then. RuntimeResources.mm words a shortfall like this.
+            status["disk"]["off_reason"] = (
+                f"{cfg.volume_available / GIB:.1f} GiB available on the cache's volume "
+                "is too little beyond the 10.0 GiB it keeps free"
+            )
         if plan is not None and plan.spills:
             # Written only for a target whose KV can spill (Status.cpp appendKvSpill).
             status["kv_spill"] = self._kv_spill(c, active_requests)

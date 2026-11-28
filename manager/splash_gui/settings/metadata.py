@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Literal
 
 from ..secrets import SecretName
+from . import parsers as p
 
 Applies = Literal["immediate", "restart", "next_load"]
 Scope = Literal["G", "M", "GM"]
@@ -432,6 +433,55 @@ FIELDS: tuple[FieldMeta, ...] = (
         "toggle",
         "--persistent-cache",
     ),
+    _serve(
+        "serve.cached_states",
+        "Cached state format",
+        "INT8 stores each cached recurrent state as 8-bit codes, about a quarter of an "
+        "fp32 state, and a restored state can differ at near ties. Exact keeps the "
+        "running state's format, so a restore is exact.",
+        "memory_context",
+        "select",
+        "--cached-states",
+        scope="GM",
+        choices=("int8", "exact"),
+    ),
+    _serve(
+        "serve.activations",
+        "Activations",
+        "Auto rounds activations to 8 bits where M5 and later multiply them twice as "
+        "fast—about a quarter less time to a first token on long prompts—and leaves "
+        "the rest BF16. BF16 keeps every activation BF16, for evaluations and parity "
+        "with earlier versions; answers can differ.",
+        "performance",
+        "select",
+        "--activations",
+        scope="GM",
+        choices=("auto", "bf16"),
+    ),
+    _serve(
+        "serve.max_concurrent_requests",
+        "Requests at once",
+        "How many requests the engine decodes together, 1 to 8 (Splash's default is 4). "
+        "More lets more clients answer together, a little slower each, and takes memory "
+        "for their states: where it leaves less context than four would, the engine's "
+        "start logs both, and the Status page reports the context of four.",
+        "requests_limits",
+        "number",
+        "--max-concurrent-requests",
+        min=1,
+        max=p.MAX_CONCURRENT_REQUESTS,
+    ),
+    _serve(
+        "serve.chat_template_file",
+        "Chat template file",
+        "Render every request with this Jinja chat template instead of the model's own. "
+        "Read once at startup. Empty = the model's.",
+        "reasoning_sampling",
+        "path",
+        "--chat-template-file",
+        scope="GM",
+        advanced=True,
+    ),
     # Performance
     _serve(
         "serve.decode_share",
@@ -516,6 +566,18 @@ FIELDS: tuple[FieldMeta, ...] = (
         min=1,
     ),
     # Reasoning & sampling
+    _serve(
+        "serve.reasoning_effort",
+        "Server-wide reasoning effort",
+        "Sets every Chat, Responses and Messages request's effort, whatever the request "
+        "asks; none turns thinking off. It leaves no room for a model's Default reasoning "
+        "effort, so the two cannot be set together.",
+        "reasoning_sampling",
+        "select",
+        "--reasoning-effort",
+        choices=_EFFORTS,
+        env="SPLASH_REASONING_EFFORT",
+    ),
     _serve(
         "serve.default_reasoning_effort",
         "Default reasoning effort",

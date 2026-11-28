@@ -86,10 +86,12 @@ def test_the_catalog_lists_flint_ornith_and_the_pruned_flash_next(hub_harness) -
     catalog = harness.client.get("/api/admin/catalog").json()
     families = {f["family"]: f for f in catalog["families"]}
     flint = families["Flint"]
-    assert flint["label"] == "Flint MoE" and [g["format"] for g in flint["groups"]] == ["gguf"]
-    entry = flint["groups"][0]["entries"][0]
-    assert entry["id"] == FLINT_REPO and entry["vision"] is False
-    assert "between the 35B-A3B and the 27B" in entry["notes"]
+    assert flint["label"] == "Flint MoE"
+    assert [g["format"] for g in flint["groups"]] == ["mlx", "gguf"]
+    rows = {e["id"]: e for g in flint["groups"] for e in g["entries"]}
+    assert set(rows) == {FLINT_REPO, "mlx-community/flint-mixed-3-4bit"}
+    assert rows[FLINT_REPO]["vision"] is False
+    assert "between the 35B-A3B and the 27B" in rows[FLINT_REPO]["notes"]
     ornith = families["Qwen3.5-122B-A10B"]
     assert {g["format"] for g in ornith["groups"]} == {"gguf", "mlx"}
     rows = {e["id"]: e for g in ornith["groups"] for e in g["entries"]}
@@ -105,11 +107,13 @@ def test_flint_checks_compatible_text_only(hub_harness) -> None:  # noqa: F811
     assert result["vision"]["available"] is False
 
 
-def test_flint_s_own_safetensors_get_the_gguf_only_line(hub_harness) -> None:  # noqa: F811
+def test_flint_s_plain_release_is_refused_as_unquantized(hub_harness) -> None:  # noqa: F811
+    """Flint loads from an MLX checkpoint from Splash 1.7.1, so RecursiveSI's BF16
+    release gets the format refusal every plain release gets."""
     result = inspect(hub_harness(), "RecursiveSI/flint")
     assert result["compatible"] is False
-    assert result["reason"] == compat.GGUF_ONLY.format(family="Flint")
-    assert result["reason_detail"].endswith("Flint loads from a GGUF only")
+    assert result["reason"] == compat.MLX_QUANTIZATION
+    assert "this model requires an MLX checkpoint" in result["reason_detail"]
 
 
 def test_ornith_checks_as_the_122b_family(hub_harness) -> None:  # noqa: F811

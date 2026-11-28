@@ -71,6 +71,29 @@ async def restart(
     return await state.supervisor.restart(force=forced)  # type: ignore[no-any-return]
 
 
+@router.post(
+    "/engine/recalibrate-ane",
+    response_model=EngineView,
+    status_code=202,
+    responses=error_responses(409),
+)
+async def recalibrate_ane(
+    state: State, force: bool = False, body: RestartRequest | None = None
+) -> EngineView:
+    """Restart so the engine calibrates the Neural Engine's share of long prompts again
+    (`--recalibrate-ane`), in place of the calibration this Mac kept. The first start
+    after it takes longer.
+
+    - 202: the restart began; poll the engine view for Ready.
+    - 409 `model_switch_busy`: requests are in flight; send force.
+    - 409 `install_in_progress`: a download is running; send force.
+    - 409 `engine_not_loaded`: no model is loaded.
+    - 409 `neural_engine_disabled`: --disable-ane is on, so there is nothing to calibrate.
+    """
+    forced = force or (body is not None and body.force)
+    return await state.supervisor.recalibrate_ane(force=forced)  # type: ignore[no-any-return]
+
+
 class MemoryReleased(BaseModel):
     released: bool
 

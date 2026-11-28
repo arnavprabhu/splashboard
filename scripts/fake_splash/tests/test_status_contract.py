@@ -84,6 +84,8 @@ CONDITIONAL = (
     # A windowed target's (Flint's, 1.4.1); test_splash_1_4_1.py checks them.
     "memory_plan.budget.kv_window",
     "kv.window",
+    # A start that left the SSD cache off (1.7.0); test_splash_1_7_3.py checks it.
+    "disk.off_reason",
 )
 
 

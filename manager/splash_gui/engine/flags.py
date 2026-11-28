@@ -21,7 +21,12 @@ from ..settings import parsers as p
 from ..settings.effective import EffectiveServe, effective_serve
 from ..settings.model import ExtraFlag
 from ..settings.store import SettingsStore
-from ..settings.validation import PERSISTENT_NEEDS_CACHE, WRITES_NEED_CACHE, managed_flag_for
+from ..settings.validation import (
+    PERSISTENT_NEEDS_CACHE,
+    REASONING_EFFORT_CONFLICT,
+    WRITES_NEED_CACHE,
+    managed_flag_for,
+)
 
 ENGINE_HOST = "127.0.0.1"
 INTERNAL_PORT_RANGE = range(18000, 19000)
@@ -98,10 +103,16 @@ def serve_flags(
     if serve.announce_served_name:
         argv.append("--announce-served-name")
     if serve.default_reasoning_effort is not None:
+        if serve.reasoning_effort is not None:
+            # Splash refuses both: the second sets every request's effort, which
+            # leaves none for the first to default.
+            raise LaunchError(REASONING_EFFORT_CONFLICT)
         argv += [
             "--default-reasoning-effort",
             p.parse_reasoning_effort(serve.default_reasoning_effort),
         ]
+    if serve.reasoning_effort is not None:
+        argv += ["--reasoning-effort", p.parse_reasoning_effort(serve.reasoning_effort)]
     if serve.thinking_token_budget is not None:
         argv += [
             "--thinking-token-budget",
@@ -113,6 +124,12 @@ def serve_flags(
         argv += ["--kv-format", serve.kv_format]
     if p.parse_state_format(serve.state_format) != "fp32":
         argv += ["--state-format", serve.state_format]
+    if p.parse_cached_states(serve.cached_states) != "int8":
+        argv += ["--cached-states", serve.cached_states]
+    if p.parse_activations(serve.activations) != "auto":
+        argv += ["--activations", serve.activations]
+    if serve.chat_template_file:
+        argv += _opt("--chat-template-file", p.parse_chat_template_file(serve.chat_template_file))
     if p.parse_max_memory(serve.max_memory) is not None:
         argv += ["--max-memory", serve.max_memory.strip()]
     # The streamed stores: auto, Splash's default, passes nothing; off and a size do.
@@ -142,6 +159,9 @@ def serve_flags(
         argv += ["--request-timeout", _number(p.parse_request_timeout(repr(serve.request_timeout)))]
     if p.parse_queue_size(str(serve.queue_size)) != p.DEFAULT_QUEUE_SIZE:
         argv += ["--queue-size", str(serve.queue_size)]
+    requests = p.parse_concurrent_requests(str(serve.max_concurrent_requests))
+    if requests != p.DEFAULT_CONCURRENT_REQUESTS:
+        argv += ["--max-concurrent-requests", str(requests)]
     if p.parse_idle_release(serve.idle_release) != p.DEFAULT_IDLE_RELEASE_S:
         argv += ["--idle-release", serve.idle_release.strip()]
     if serve.disable_ane:

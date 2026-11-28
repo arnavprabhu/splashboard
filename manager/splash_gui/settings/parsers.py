@@ -34,6 +34,13 @@ DEFAULT_IDLE_RELEASE = "10m"
 DEFAULT_IDLE_RELEASE_S = 600.0
 KV_FORMATS: tuple[str, ...] = ("int8", "bf16")
 STATE_FORMATS: tuple[str, ...] = ("fp32", "bf16")
+# --cached-states and --activations (serve_options.py, 1.7.0 and 1.7.1).
+CACHED_STATES: tuple[str, ...] = ("int8", "exact")
+ACTIVATIONS: tuple[str, ...] = ("auto", "bf16")
+# The requests the engine decodes at once: four unless --max-concurrent-requests
+# says otherwise, eight at most (serve_options.py DEFAULT/MAX_CONCURRENT_REQUESTS).
+DEFAULT_CONCURRENT_REQUESTS = 4
+MAX_CONCURRENT_REQUESTS = 8
 # server/backend.py THINK_END and protocol.py MAX_THINKING_END_TOKENS.
 THINK_END = "</think>"
 MAX_THINKING_END_TOKENS = 64
@@ -305,6 +312,38 @@ def parse_state_format(value: str) -> str:
     if value not in STATE_FORMATS:
         raise ValueError(f"invalid choice: {value!r} (choose from 'fp32', 'bf16')")
     return value
+
+
+def parse_cached_states(value: str) -> str:
+    # argparse choices=("int8", "exact")
+    if value not in CACHED_STATES:
+        raise ValueError(f"invalid choice: {value!r} (choose from 'int8', 'exact')")
+    return value
+
+
+def parse_activations(value: str) -> str:
+    # argparse choices=("auto", "bf16")
+    if value not in ACTIVATIONS:
+        raise ValueError(f"invalid choice: {value!r} (choose from 'auto', 'bf16')")
+    return value
+
+
+def parse_concurrent_requests(value: str) -> int:
+    # serve_options.py parse_concurrent_requests: 1 to 8.
+    try:
+        requests = int(value)
+    except ValueError:
+        requests = 0
+    if not 1 <= requests <= MAX_CONCURRENT_REQUESTS:
+        raise ValueError(f"must be a number of requests from 1 to {MAX_CONCURRENT_REQUESTS}")
+    return requests
+
+
+def parse_chat_template_file(value: str) -> str:
+    # serve_options.py parse_chat_template_file: a Jinja template's path.
+    if not value.strip():
+        raise ValueError("must name a Jinja chat template file")
+    return value.strip()
 
 
 def parse_api_key(value: str) -> str:

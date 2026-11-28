@@ -348,6 +348,11 @@ class MetricsHub:
                 writes_gated=gate if gate in _WRITE_GATES else None,  # type: ignore[arg-type]
                 write_budget_bytes=st.integer(status, "disk.write_budget_bytes"),
                 writes_deferred_ms=st.num(status, "disk.writes_deferred_ms"),
+                spilled_kv_read_bps=delta("disk.spilled_kv_read_bytes"),
+                weights_read_bps=delta("disk.weights_read_bytes"),
+                written_last_hour_bytes=st.integer(status, "disk.written_last_hour_bytes"),
+                written_last_day_bytes=st.integer(status, "disk.written_last_day_bytes"),
+                off_reason=st.text(status, "disk.off_reason"),
             ),
             active_requests=active_requests(status),
             stages=stages,

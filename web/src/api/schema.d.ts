@@ -258,6 +258,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/engine/recalibrate-ane": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Recalibrate Ane
+         * @description Restart so the engine calibrates the Neural Engine's share of long prompts again
+         *     (`--recalibrate-ane`), in place of the calibration this Mac kept. The first start
+         *     after it takes longer.
+         *
+         *     - 202: the restart began; poll the engine view for Ready.
+         *     - 409 `model_switch_busy`: requests are in flight; send force.
+         *     - 409 `install_in_progress`: a download is running; send force.
+         *     - 409 `engine_not_loaded`: no model is loaded.
+         *     - 409 `neural_engine_disabled`: --disable-ane is on, so there is nothing to calibrate.
+         */
+        post: operations["recalibrate_ane_api_admin_engine_recalibrate_ane_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/engine/release-memory": {
         parameters: {
             query?: never;
@@ -2131,7 +2159,7 @@ export interface components {
              * Condition
              * @enum {string}
              */
-            condition: "engine_recovering" | "engine_failed" | "crash_loop" | "memory_critical" | "memory_warning" | "capacity_exhausted" | "resource_timeout" | "disk_tier_failures" | "write_behind_refused" | "disk_write_budget" | "kv_disk_quota" | "expert_streaming_failed" | "queue_full" | "mask_timeout" | "download_failed" | "download_done" | "update_available" | "schema_unrecognized" | "unclean_integration_shutdown";
+            condition: "engine_recovering" | "engine_failed" | "crash_loop" | "memory_critical" | "memory_warning" | "capacity_exhausted" | "resource_timeout" | "disk_tier_failures" | "write_behind_refused" | "disk_write_budget" | "kv_disk_quota" | "expert_streaming_failed" | "request_quarantined" | "queue_full" | "mask_timeout" | "download_failed" | "download_done" | "update_available" | "schema_unrecognized" | "unclean_integration_shutdown";
             /**
              * Severity
              * @enum {string}
@@ -2370,7 +2398,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint";
+            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
             /**
              * Format
              * @enum {string}
@@ -2419,7 +2447,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint";
+            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
             /** Label */
             label: string;
             /** Groups */
@@ -2805,6 +2833,16 @@ export interface components {
             write_budget_bytes?: number | null;
             /** Writes Deferred Ms */
             writes_deferred_ms?: number | null;
+            /** Spilled Kv Read Bps */
+            spilled_kv_read_bps?: number | null;
+            /** Weights Read Bps */
+            weights_read_bps?: number | null;
+            /** Written Last Hour Bytes */
+            written_last_hour_bytes?: number | null;
+            /** Written Last Day Bytes */
+            written_last_day_bytes?: number | null;
+            /** Off Reason */
+            off_reason?: string | null;
         };
         /** DiskUsage */
         DiskUsage: {
@@ -3089,7 +3127,7 @@ export interface components {
             support: "supported" | "untested" | "too_old" | "unknown";
             /**
              * Supported Range
-             * @default >=1.6.0 <1.7.0
+             * @default >=1.7.3 <1.8.0
              */
             supported_range: string;
             /** Banner */
@@ -3402,6 +3440,27 @@ export interface components {
              */
             state_format: "fp32" | "bf16";
             /**
+             * Cached States
+             * @default int8
+             * @enum {string}
+             */
+            cached_states: "int8" | "exact";
+            /**
+             * Activations
+             * @default auto
+             * @enum {string}
+             */
+            activations: "auto" | "bf16";
+            /** Chat Template File */
+            chat_template_file?: string | null;
+            /**
+             * Max Concurrent Requests
+             * @default 4
+             */
+            max_concurrent_requests: number;
+            /** Reasoning Effort */
+            reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
+            /**
              * Expert Memory
              * @default auto
              */
@@ -3579,7 +3638,7 @@ export interface components {
              */
             kind: "model" | "draft";
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
         };
         /** ImportCandidates */
         ImportCandidates: {
@@ -3612,7 +3671,7 @@ export interface components {
              */
             badge: "compatible" | "text_only" | "incompatible" | "not_clef_accurate" | "checking";
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /** Format */
             format?: ("mlx" | "gguf" | "legacy") | null;
             /** Checkpoint */
@@ -3655,7 +3714,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /**
              * Format
              * @enum {string}
@@ -4219,7 +4278,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /**
              * Format
              * @enum {string}
@@ -4361,6 +4420,18 @@ export interface components {
              * @enum {string}
              */
             state_format?: "fp32" | "bf16";
+            /**
+             * Cached States
+             * @enum {string}
+             */
+            cached_states?: "int8" | "exact";
+            /**
+             * Activations
+             * @enum {string}
+             */
+            activations?: "auto" | "bf16";
+            /** Chat Template File */
+            chat_template_file?: string | null;
             /** Expert Memory */
             expert_memory?: string;
             /** Ple Memory */
@@ -5428,6 +5499,12 @@ export interface components {
             prompt_tokens?: number | null;
             /** Cached Tokens */
             cached_tokens?: number | null;
+            /** Prefix Tokens */
+            prefix_tokens?: number | null;
+            /** State Source */
+            state_source?: ("memory" | "disk") | null;
+            /** Lost State */
+            lost_state?: boolean | null;
             /** Completion Tokens */
             completion_tokens?: number | null;
             /** Ttft Ms */
@@ -5755,7 +5832,7 @@ export interface components {
             /** Id */
             id: string;
             /** Kind */
-            kind: ("engine_recovering" | "engine_failed" | "crash_loop" | "memory_critical" | "memory_warning" | "capacity_exhausted" | "resource_timeout" | "disk_tier_failures" | "write_behind_refused" | "disk_write_budget" | "kv_disk_quota" | "expert_streaming_failed" | "queue_full" | "mask_timeout" | "download_failed" | "download_done" | "update_available" | "schema_unrecognized" | "unclean_integration_shutdown") | "info";
+            kind: ("engine_recovering" | "engine_failed" | "crash_loop" | "memory_critical" | "memory_warning" | "capacity_exhausted" | "resource_timeout" | "disk_tier_failures" | "write_behind_refused" | "disk_write_budget" | "kv_disk_quota" | "expert_streaming_failed" | "request_quarantined" | "queue_full" | "mask_timeout" | "download_failed" | "download_done" | "update_available" | "schema_unrecognized" | "unclean_integration_shutdown") | "info";
             /** Title */
             title: string;
             /** Body */
@@ -6204,6 +6281,50 @@ export interface operations {
         };
     };
     restart_api_admin_engine_restart_post: {
+        parameters: {
+            query?: {
+                force?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RestartRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineView"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recalibrate_ane_api_admin_engine_recalibrate_ane_post: {
         parameters: {
             query?: {
                 force?: boolean;

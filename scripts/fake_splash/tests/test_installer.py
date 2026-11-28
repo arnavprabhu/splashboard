@@ -161,7 +161,12 @@ def test_legacy_hub_resumes_the_incomplete_blob(tmp_path):
 def test_sigint_exits_130(tmp_path):
     env = {"FAKE_SPLASH_DL_BPS": "1M", "FAKE_SPLASH_DL_SHARD_BYTES": "8M"}
     process = run_installer(tmp_path, ["--models", str(tmp_path / "links"), "--model", GGUF, "prepare"], env=env)
-    time.sleep(0.8)
+    # Signal once the download is under way rather than after a fixed pause: on a
+    # loaded run the installer can still be starting 0.8 s in, and a SIGINT before
+    # its handler is up kills it with -2 instead of exiting 130.
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline and not list(tmp_path.rglob("*.incomplete")):
+        time.sleep(0.05)
     os.killpg(process.pid, signal.SIGINT)
     assert process.wait(5) == 130
 

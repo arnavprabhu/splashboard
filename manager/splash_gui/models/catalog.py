@@ -34,16 +34,22 @@ FAMILY_DRAFT_BYTES: dict[str, int] = {
     "Qwen3.8-Flash-Next": 1_210_000_000,
     "Qwen3.5-122B-A10B": 1_860_574_768,
     "Flint": 805_137_472,
+    # incoai/Inkling-2-Mini-DFlash2's model.safetensors, 0.99 GB (Hub, 2026-11-25).
+    "Inkling-2-Mini": 990_000_000,
 }
 # Families whose models have no vision tower: they serve text only, whatever
 # their repository holds (splash/install/families.py `vision`, 1.4.1).
 TEXT_ONLY_FAMILIES = frozenset({"Flint"})
-# Families that load from a GGUF only (splash/runtime/model/Qwen4Exp.hpp and
-# Flint.hpp `loadsSafetensors = false`).
-GGUF_ONLY_FAMILIES = frozenset({"Qwen3.8-Flash-Next", "Flint"})
+# The families whose feed-forward is one block (no experts): only they prefill long
+# prompts on the Neural Engine, so `--disable-ane` and `--recalibrate-ane` speak of them
+# (serve_options.py `needs="dense_ffn"`).
+DENSE_FAMILIES = frozenset({"Qwen3.8-27B"})
+
 # The context each family serves at most: the native window, stretched by YaRN to
 # 1,010,000 tokens for the Qwen families. Flint's full layers have no RoPE to
 # stretch, so its window is all it serves (Flint.hpp; ModelDescriptor.mm servedFor).
+# Inkling-2-Mini has no such limit: it serves up to Splash's 1,010,000-token ceiling,
+# below its own 1,048,576 window (Inkling2Loop.hpp `nativeContextTokens`).
 FAMILY_MAX_CONTEXT: dict[str, int] = {"Flint": 262_144}
 VISION_BYTES = int(0.9 * GIB)
 KV_RUNWAY_BYTES = int(0.5 * GIB)
@@ -104,7 +110,9 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "MLX nvfp4, about 20 GB of weights.",
         None,
     ),
-    # Flint, RecursiveSI's 40B-A2.5B MoE (Splash 1.4.1): GGUF only, text only.
+    # Flint, RecursiveSI's 40B-A2.5B MoE (Splash 1.4.1): text only, from a GGUF or,
+    # from 1.7.1, an MLX checkpoint (mlx-community's mixed 3/4-bit is Splash's own
+    # suggestion for 36 GB Macs; its notes, 1.7.1).
     (
         "Flint",
         "unsloth/flint-GGUF",
@@ -113,6 +121,13 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "27B in intelligence, and how well it does depends a lot on what you use it for. "
         "Recommended: UD-Q4_K_XL (about 25 GB).",
         "UD-Q4_K_XL ≈190 tok/s on a 36 GB M5 Max (Splash 1.4.1 notes)",
+    ),
+    (
+        "Flint",
+        "mlx-community/flint-mixed-3-4bit",
+        "mlx",
+        "MLX mixed 3- and 4-bit, about 18 GB with its draft; the smaller of the two.",
+        "≈19 ms a token on a 64 GB M5 Pro (Splash 1.7.1 notes)",
     ),
     # Ornith-1.5-122B, a fine-tune of Qwen3.5-122B-A10B (Splash 1.4.1). Splash's README
     # names unsloth's UD-Q4_K_XL and the MLX 4-bit, which keeps its vision tower; both
@@ -132,10 +147,11 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "MLX 4-bit with its vision tower, about 70 GB of weights.",
         None,
     ),
-    # Flash-Next loads from a GGUF only, and every GGUF of it on the Hub is split
-    # into a folder per variant. Splash's README names the ISTA-DASLab Q2_0 as its
-    # example and links unsloth's repository for the other variants; both checked
-    # on the Hub on 2026-10-20.
+    # Flash-Next: every GGUF of it on the Hub is split into a folder per variant.
+    # Splash's README names the ISTA-DASLab Q2_0 as its example and links unsloth's
+    # repository for the other variants; both checked on the Hub on 2026-10-20. From
+    # 1.7.1 it also loads from an MLX checkpoint (mlx-community's 4-bit is one of
+    # Splash's own suggestions).
     (
         "Qwen3.8-Flash-Next",
         "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF",
@@ -151,6 +167,13 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "UD-IQ1_S to UD-Q6_K_XL and Q8_0, each in split files.",
         None,
     ),
+    (
+        "Qwen3.8-Flash-Next",
+        "mlx-community/Qwen3.8-Flash-Next-4bit",
+        "mlx",
+        "MLX 4-bit, about 113 GB of weights; it fits a 96 GB Mac.",
+        None,
+    ),
     # Splash 1.4.1 loads pruned-expert GGUFs: this one keeps 256 of Flash-Next's
     # 512 experts (splash/DEVELOPMENT.md; Hub, 2026-10-26).
     (
@@ -159,6 +182,24 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "gguf",
         "Tuned for coding, with half of Flash-Next's experts pruned; IQ1_M, about 58 GB "
         "in two files.",
+        None,
+    ),
+    # Inkling-2-Mini, a looped MoE of 128 experts of 1152 over 24 weight layers
+    # (Splash 1.7.2): GGUF or MLX, with vision from a projector or its own tower.
+    # Sizes checked on the Hub on 2026-11-25.
+    (
+        "Inkling-2-Mini",
+        "unsloth/Inkling-2-Mini-GGUF",
+        "gguf",
+        "Vision with its mmproj. Recommended: UD-Q4_K_M (about 17 GB); UD-IQ3_XXS "
+        "(about 12 GB) for a 24 GB Mac, and UD-IQ1_M to UD-Q8_K_XL for the others.",
+        "UD-Q4_K_M ≈149 tok/s on a 20-core M5 Pro; UD-IQ3_XXS ≈79 tok/s on a 24 GB M6",
+    ),
+    (
+        "Inkling-2-Mini",
+        "mlx-community/Inkling-2-Mini-4bit",
+        "mlx",
+        "MLX 4-bit, about 17 GB of weights, with its vision tower.",
         None,
     ),
 ]
@@ -171,6 +212,7 @@ DRAFT_REPOS: dict[str, str] = {
     "Qwen3.8-Flash-Next": "incoai/Qwen3.8-Flash-Next-DFlash2",
     "Qwen3.5-122B-A10B": "incoai/Ornith-1.5-122B-DFlash2",
     "Flint": "incoai/Flint-DFlash2",
+    "Inkling-2-Mini": "incoai/Inkling-2-Mini-DFlash2",
 }
 # A family without a released draft (Splash's `draft_repo` is None) needs one named
 # in the model's settings; Splash refuses to install it otherwise.
@@ -185,6 +227,7 @@ FAMILY_LABELS: dict[str, str] = {
     "Qwen3.8-Flash-Next": "Qwen3.8-Flash-Next MoE",
     "Qwen3.5-122B-A10B": "Ornith-1.5-122B MoE",
     "Flint": "Flint MoE",
+    "Inkling-2-Mini": "Inkling-2-Mini MoE",
 }
 
 _SHARD = re.compile(r"-\d{5}-of-\d{5}$")
@@ -294,6 +337,8 @@ def family_guess(repo_id: str) -> str | None:
         return "Qwen3.8-Flash-Next"
     if "flint" in name:
         return "Flint"
+    if "inkling" in name:
+        return "Inkling-2-Mini"
     if "122b" in name:
         return "Qwen3.5-122B-A10B"
     if "35b-a3b" in name:
@@ -315,12 +360,20 @@ KV_GEOMETRY: dict[str, tuple[int, int, int]] = {
     "Qwen3.5-122B-A10B": (12, 2, 256),
     "Qwen3.8-Flash-Next": (12, 2, 256),
     "Flint": (14, 4, 128),
+    # Every one of Inkling-2-Mini's 48 applications attends, over 8 KV heads of 128
+    # (Inkling2Loop.hpp: `layers` 48, `attentionKvHeads` 8, `attentionHeadDimension` 128).
+    "Inkling-2-Mini": (48, 8, 128),
 }
 # Flint's 35 sliding-window layers: a page every window has passed gives up their K/V
 # (splash/DEVELOPMENT.md "Sliding windows", 1.4.1), so a request keeps them only for
 # the pages its lane holds Full: the window's 16, a command's 64 and one more, 32
-# tokens each (MemoryPlan.cpp `kvWindowFloorPages`).
-WINDOWED_KV: dict[str, tuple[int, int]] = {"Flint": (35, (16 + 64 + 1) * 32)}
+# tokens each (MemoryPlan.cpp `kvWindowFloorPages`). Inkling-2-Mini's 40 sliding
+# applications attend over 1023 keys each (Inkling2Loop.hpp `slidingWindow` 1024,
+# `kv.windowTokens` 1023).
+WINDOWED_KV: dict[str, tuple[int, int]] = {
+    "Flint": (35, (16 + 64 + 1) * 32),
+    "Inkling-2-Mini": (40, 1023),
+}
 # Flash-Next's KV pages also hold its sparse attention indexer's pooled keys: 128
 # values in bf16 per block of 4 tokens in each attention layer, 64 bytes a token a
 # layer (runtime/ops/PagedKv.hpp `indexBytesPerLayerPage`; Qwen4Exp.hpp
@@ -360,6 +413,9 @@ STATE_STAGING_BYTES: dict[str, int] = {
     # No GDN layers: a state is the draft's window, 2 MiB (Splash 1.4.1's startup line
     # on an M5 Pro: "states of 2 MiB").
     "Flint": 2 * 1024**2,
+    # Its loop's auxiliary state: short convolutions of 4 taps on the keys, values and
+    # every mixer's output, 1,916,928 bytes (Inkling2Loop.hpp `stateBytes`).
+    "Inkling-2-Mini": 1_916_928,
 }
 
 
@@ -405,6 +461,9 @@ STREAMED_EXPERTS: dict[str, tuple[float, int]] = {
     "Qwen3.8-Flash-Next": (0.9, 48),
     "Qwen3.5-122B-A10B": (0.95, 48),
     "Flint": (0.94, 47),
+    # 128 experts of 3 × 2304 × 1152 in each of 24 weight layers, about 24.5B of its
+    # roughly 25B (Inkling2Loop.hpp `experts`, `expertIntermediateSize`, `hiddenSize`).
+    "Inkling-2-Mini": (0.96, 24),
 }
 # Flash-Next's PLE table: 320M rows of 160 values, 28.8 GB in IQ4_NL (DEVELOPMENT.md),
 # the second file of each ISTA-DASLab variant. Without a header to read, a variant's
@@ -599,12 +658,22 @@ def gguf_variants(repo_id: str, files: dict[str, int | None]) -> list[Variant]:
     return sorted(variants, key=lambda v: (v.size, v.name))
 
 
-def projector(files: dict[str, int | None]) -> str | None:
-    """The vision projector Splash would take: BF16, F32 or F16, preferred in that
-    order (install/upstream.py `select_vision`; Splash reads the headers, this goes
-    by name)."""
+# The weight types of the GGUF vision projectors a family loads, in the order Splash
+# takes them (install/families.py `projectors`, 1.7.2): Qwen's tower loads only exact
+# ones, which preparation copies or converts without rounding; Inkling 2's also Q8_0,
+# last, whose values preparation rounds to BF16.
+PROJECTOR_KINDS: dict[str, tuple[str, ...]] = {
+    "Inkling-2-Mini": ("BF16", "F32", "F16", "Q8_0"),
+}
+DEFAULT_PROJECTOR_KINDS: tuple[str, ...] = ("BF16", "F32", "F16")
+
+
+def projector(files: dict[str, int | None], family: str | None = None) -> str | None:
+    """The vision projector Splash would take for `family`: its weight types in
+    preference order (install/upstream.py `select_vision`; Splash reads the headers,
+    this goes by name)."""
     names = [f for f in files if "/" not in f and f.lower().endswith(".gguf") and is_projector(f)]
-    for kind in ("BF16", "F32", "F16"):
+    for kind in PROJECTOR_KINDS.get(family or "", DEFAULT_PROJECTOR_KINDS):
         hit = next(
             (f for f in names if kind in f.upper() and (kind != "F16" or "BF16" not in f.upper())),
             None,
@@ -723,7 +792,7 @@ def entry_facts(
     facts: dict[str, Any] = {"license": info.license, "last_modified": info.last_modified}
     if fmt == "gguf":
         # A text-only family reads no projector, whatever the repository holds.
-        mmproj = None if family in TEXT_ONLY_FAMILIES else projector(files)
+        mmproj = None if family in TEXT_ONLY_FAMILIES else projector(files, family)
         vision = mmproj is not None
         variants = gguf_variants(repo_id, files)
         picked = pick_variant(variants, memory, vision, family)

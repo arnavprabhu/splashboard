@@ -716,6 +716,9 @@ class FakeHandler(BaseHTTPRequestHandler):
         except APIError as error:
             self._safe_error(error)
         except Exception as error:  # pragma: no cover - diagnostics
+            import traceback
+
+            traceback.print_exc()
             print_status(f"Error · internal_server_error · {type(error).__name__}", error=True)
             self._safe_error(APIError(500, "internal server error", "internal_server_error"), log=False)
         finally:
@@ -2040,6 +2043,11 @@ def settings_from_args(args) -> ServeSettings:
         ple_memory=args.ple_memory,
         sparse_kv_memory=args.sparse_kv_memory,
         verify_rows=args.verify_rows,
+        reasoning_effort=args.reasoning_effort,
+        cached_states=args.cached_states,
+        activations=args.activations,
+        max_concurrent_requests=args.max_concurrent_requests,
+        chat_template_file=args.chat_template_file,
     )
 
 

@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS requests (
     model TEXT, profile TEXT, endpoint TEXT NOT NULL, client TEXT,
     stream INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL, error_code TEXT,
     prompt_tokens INTEGER, cached_tokens INTEGER, completion_tokens INTEGER,
+    prefix_tokens INTEGER, state_source TEXT, lost_state INTEGER,
     ttft_ms REAL, prompt_ms REAL, predicted_ms REAL, duration_ms REAL,
     priority TEXT, injected_json TEXT,
     request_id TEXT, session_id INTEGER
@@ -74,6 +75,10 @@ REQUEST_COLUMNS = (
     "error_code",
     "prompt_tokens",
     "cached_tokens",
+    # Splash 1.7.3: the cached state a request resumed from and what it lost.
+    "prefix_tokens",
+    "state_source",
+    "lost_state",
     "completion_tokens",
     "ttft_ms",
     "prompt_ms",
@@ -189,11 +194,25 @@ class UsageDB:
             self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.execute("PRAGMA synchronous=NORMAL")
             self._conn.executescript(SCHEMA)
+            self._add_late_columns()
             try:
                 self._conn.execute(FTS_SCHEMA)
                 self.fts = True
             except sqlite3.OperationalError:  # SQLite built without FTS5
                 self.fts = False
+
+    def _add_late_columns(self) -> None:
+        """Add the columns a database from an earlier Splash made lacks: a request's
+        cached state (prefix_tokens, state_source, lost_state). Rows before it keep
+        them null, which every reader takes as unknown."""
+        have = {row["name"] for row in self._conn.execute("PRAGMA table_info(requests)")}
+        for name, kind in (
+            ("prefix_tokens", "INTEGER"),
+            ("state_source", "TEXT"),
+            ("lost_state", "INTEGER"),
+        ):
+            if name not in have:
+                self._conn.execute(f"ALTER TABLE requests ADD COLUMN {name} {kind}")
 
     def close(self) -> None:
         with self._lock:
@@ -258,6 +277,8 @@ class UsageDB:
         raw = data.pop("injected_json", None)
         data["injected"] = json.loads(raw) if raw else None
         data["stream"] = bool(data.get("stream"))
+        lost = data.get("lost_state")
+        data["lost_state"] = None if lost is None else bool(lost)
         return data
 
     def delete_requests(self) -> int:

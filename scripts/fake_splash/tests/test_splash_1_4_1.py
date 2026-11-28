@@ -18,7 +18,7 @@ from harness import PKG
 
 sys.path.insert(0, str(PKG))
 
-from install import families, models, signatures, upstream
+from install import families, signatures, upstream
 from server.fake_shapes import FakeJob
 
 FLINT = "unsloth/flint-GGUF:UD-Q4_K_XL"
@@ -33,13 +33,16 @@ def record(tmp_path: Path, model: str) -> dict:
 
 
 def test_the_families_are_splash_1_4_1s():
-    assert [f.name for f in families.FAMILIES] == [
+    # The fake carries the newest engine's list (test_splash_1_7_3.py has it whole);
+    # these are the ones this release added, with what it says of them.
+    names = [f.name for f in families.FAMILIES]
+    assert names[:4] == [
         "Qwen3.8-27B",
         "Qwen3.6-35B-A3B",
         "Qwen3.5-122B-A10B",
         "Qwen3.8-Flash-Next",
-        "Flint",
     ]
+    assert "Flint" in names
     assert families.named("Flint").vision is False
     assert families.named("Flint").chat_format.reasoning_switch is False
     assert families.named("Qwen3.5-122B-A10B").draft_repo == "incoai/Ornith-1.5-122B-DFlash2"
@@ -54,16 +57,18 @@ def test_flint_installs_text_only_with_its_draft(tmp_path):
     assert not any(name.startswith("vision/") for name in installed["files"])
 
 
-def test_flint_loads_from_a_gguf_only(tmp_path):
+def test_flint_s_plain_release_is_refused_as_unquantized(tmp_path):
+    """Flint loads from a quantized MLX checkpoint from 1.7.1, so RecursiveSI's plain
+    BF16 release gets the format refusal, not the GGUF-only one it got before."""
     code, _, err = install(tmp_path, "--model", "RecursiveSI/flint", "prepare")
     assert code == 1
-    assert "Flint loads from a GGUF only" in err
+    assert "this model requires an MLX checkpoint" in err
     config = tmp_path / "config.json"
     # Flint's config is flat: its text model's keys at the top level.
     config.write_text(json.dumps(signatures.text_config(families.named("Flint"))))
+    # The family is found whatever the format: the format is checked apart from it.
     assert upstream.check_model("gguf", "none", config).name == "Flint"
-    with pytest.raises(models.ModelError, match=r"^Flint loads from a GGUF only$"):
-        upstream.check_model("mlx-affine", "none", config)
+    assert upstream.check_model("mlx-affine", "none", config).name == "Flint"
 
 
 def test_ornith_is_the_122b_family_from_a_split_gguf_or_mlx(tmp_path):

@@ -4,7 +4,7 @@ Parts of this folder come from Splash (https://github.com/incoai/splash), by inc
 licensed under the Apache License, Version 2.0. A copy of that license is in
 LICENSE.splash in this folder. Splash ships no NOTICE file.
 
-Copied unchanged from Splash 1.6.0:
+Copied unchanged from Splash 1.7.3:
   pkg/install/__init__.py
   pkg/install/clients.py
   pkg/install/families.py
@@ -20,7 +20,9 @@ Copied unchanged from Splash 1.6.0:
   pkg/server/metrics.py
   pkg/server/origins.py
   pkg/server/protocol.py
+  pkg/server/request_fields.py
   pkg/server/serve_options.py
+  pkg/server/unix_socket.py
 
 Derived from Splash and modified by the Splashboard authors (each file's opening
 docstring names its source):
@@ -28,8 +30,8 @@ docstring names its source):
   pkg/install/models.py       from install/models.py
   pkg/install/upstream.py     from install/upstream.py
   pkg/server/crash_trace.py   from server/crash_trace.py
-  pkg/server/fake_shapes.py   from server/api_shapes.py (Splash 1.5.0 and earlier),
-                              server/dialects/anthropic.py and server/dialects/scoring.py
+  pkg/server/fake_shapes.py   from server/backend.py, server/dialects/anthropic.py
+                              and server/dialects/scoring.py
 
 Everything else here is original to Splashboard and only reproduces Splash's
 command-line and HTTP interface for tests.

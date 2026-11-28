@@ -20,6 +20,14 @@ Severity = Literal["error", "warning"]
 # (serve_options.py check_serve_arguments).
 PERSISTENT_NEEDS_CACHE = "--persistent-cache needs the SSD cache --max-cache-disk 0 turns off"
 WRITES_NEED_CACHE = "--max-cache-disk-writes needs the SSD cache --max-cache-disk 0 turns off"
+# server/serve_options.py check_serve_arguments: --reasoning-effort sets every
+# request's effort, which leaves --default-reasoning-effort (requests that set none)
+# nothing to default.
+REASONING_EFFORT_CONFLICT = (
+    "--default-reasoning-effort sets the effort of requests that set none, and "
+    "--reasoning-effort leaves none: it sets every request's effort, so the two "
+    "cannot go together"
+)
 STATE_BF16_TRADEOFF = "Results differ from fp32 in the last bits"
 # A context past the native window turns on YaRN (splash/DEVELOPMENT.md "Memory and
 # context"); a block-sparse model's context also follows the SSD cache's volume.
@@ -35,6 +43,21 @@ YARN_TRADEOFF = (
 REASONING_IGNORED = (
     "Flint decides each turn whether to reason, so this setting changes nothing for it"
 )
+# A family whose request-side reasoning switches do nothing, and what a warning says
+# (splash/server/chat_format.py `prompt_switches_reasoning`, 1.7.0). Inkling-2-Mini's
+# template still carries a request's effort to the model, so only the thinking budget
+# and end text are inert there.
+SELF_REASONING_FAMILIES: dict[str, tuple[tuple[str, ...], str]] = {
+    "Flint": (
+        ("default_reasoning_effort", "thinking_token_budget", "thinking_end_text"),
+        REASONING_IGNORED,
+    ),
+    "Inkling-2-Mini": (
+        ("thinking_token_budget", "thinking_end_text"),
+        "Inkling-2-Mini opens its own reasoning and ends it when it decides, so this "
+        "setting changes nothing for it",
+    ),
+}
 
 
 def family_context_cap(model_id: str) -> int | None:
@@ -72,6 +95,11 @@ MANAGED_FLAGS = frozenset(
         "--thinking-end-text",
         "--kv-format",
         "--state-format",
+        "--cached-states",
+        "--activations",
+        "--chat-template-file",
+        "--max-concurrent-requests",
+        "--reasoning-effort",
         "--expert-memory",
         "--ple-memory",
         "--sparse-kv-memory",
@@ -235,6 +263,17 @@ def cross_field_issues(doc: SettingsDocument, context: ValidationContext) -> Ite
             severity="warning",
             code="tradeoff",
         )
+    if serve.reasoning_effort is not None:
+        # Splash refuses both together: the server-wide effort leaves the per-model
+        # default nothing to default.
+        for model_id in doc.models:
+            effort = effective_values(doc, model_id)["serve.default_reasoning_effort"]
+            if effort.source == "model" and effort.value is not None:
+                yield Issue(
+                    ("models", model_id, "serve", "default_reasoning_effort"),
+                    REASONING_EFFORT_CONFLICT,
+                    code="conflict",
+                )
 
     if _is_yarn(serve.max_context):
         yield Issue(
@@ -381,11 +420,13 @@ def _model_issues(doc: SettingsDocument, model_id: str) -> Iterable[Issue]:
         )
     elif context.source == "model" and _is_yarn(context.value):
         yield Issue((*base, "max_context"), YARN_TRADEOFF, severity="warning", code="yarn")
-    if family_guess(model_id.partition(p.VARIANT_SEPARATOR)[0]) == "Flint":
-        for key in ("default_reasoning_effort", "thinking_token_budget", "thinking_end_text"):
+    if family_guess(model_id.partition(p.VARIANT_SEPARATOR)[0]) in SELF_REASONING_FAMILIES:
+        family = family_guess(model_id.partition(p.VARIANT_SEPARATOR)[0]) or ""
+        keys, message = SELF_REASONING_FAMILIES[family]
+        for key in keys:
             value = values[f"serve.{key}"]
             if value.source == "model" and value.value is not None:
-                yield Issue((*base, key), REASONING_IGNORED, severity="warning", code="ignored")
+                yield Issue((*base, key), message, severity="warning", code="ignored")
     sparse = values["serve.sparse_kv_memory"]
     if (
         sparse.source == "model"

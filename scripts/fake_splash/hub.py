@@ -74,17 +74,18 @@ ACCEPT_GGUF = "unsloth/Qwen3.8-27B-GGUF"
 MODELOPT_27B = "nvidia/Qwen3.8-27B-NVFP4"
 COMPRESSED_35B = "unsloth/Qwen3.6-35B-A3B-NVFP4"
 CHECKPOINT_TAGS = {MODELOPT_27B: "modelopt", COMPRESSED_35B: "compressed-tensors"}
-# Qwen3.8-Flash-Next, which loads from a GGUF only, every GGUF of it split into a
-# folder per variant: ISTA-DASLab's (Q2_0/ and IQ2_XS/, two parts each) and
-# unsloth's, which also keeps an MTP head at its root that Splash takes for :Q8_0
-# before the Q8_0/ folder. An MLX conversion of it, which Splash refuses.
+# Qwen3.8-Flash-Next, every GGUF of it split into a folder per variant:
+# ISTA-DASLab's (Q2_0/ and IQ2_XS/, two parts each) and unsloth's, which also keeps
+# an MTP head at its root that Splash takes for :Q8_0 before the Q8_0/ folder. An
+# MLX conversion of it, which loads from 1.7.1.
 FLASH_NEXT_GGUF = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF"
 FLASH_NEXT_UNSLOTH = "unsloth/Qwen3.8-Flash-Next-GGUF"
 FLASH_NEXT_MLX = "rapid-mlx/Qwen3.8-Flash-Next-4bit"
-# Splash 1.4.1's new models. Flint loads from a GGUF only and has no vision tower,
-# so its repository holds no projector and RecursiveSI's own safetensors are
-# refused. Ornith-1.5-122B (the Qwen3.5-122B-A10B family) loads from a GGUF, its
-# UD-Q4_K_XL split into a folder as on the Hub, or from its MLX conversion.
+# Splash 1.4.1's new models. Flint has no vision tower, so its repository holds no
+# projector; RecursiveSI's own release is plain BF16 safetensors, which Splash
+# refuses, and from 1.7.1 a quantized MLX conversion of it loads. Ornith-1.5-122B
+# (the Qwen3.5-122B-A10B family) loads from a GGUF, its UD-Q4_K_XL split into a
+# folder as on the Hub, or from its MLX conversion.
 # ISTA-DASLab's Coder release of Flash-Next keeps 256 of its 512 experts.
 FLINT_GGUF = "unsloth/flint-GGUF"
 FLINT_SAFETENSORS = "RecursiveSI/flint"
@@ -145,6 +146,10 @@ def repository(repo_id: str, revision: str | None = None) -> tuple[models.Remote
     if bits := re.search(r"(\d)bit", repo_id):
         # 8-bit loads; 7-bit is one Splash's model-check refuses.
         config["quantization"]["bits"] = int(bits.group(1))
+    if repo_id == FLINT_SAFETENSORS:
+        # RecursiveSI's release is BF16 safetensors, no quantization: Splash refuses
+        # it with requireQuantization's words, the same as it does any plain release.
+        del config["quantization"]
     if repo_id == MODELOPT_27B:
         del config["quantization"]
         config["quantization_config"] = {

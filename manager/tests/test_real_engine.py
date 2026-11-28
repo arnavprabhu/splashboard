@@ -2,7 +2,7 @@
 
 These check the assumptions the rest of the suite takes on faith:
 
-  * the engine is 1.6.0 or a later 1.6.x, inside the supported range;
+  * the engine is 1.7.3 or a later 1.7.x, inside the supported range;
   * `install/serve_options.py` still matches the settings' option map, including that no
     option has appeared that we do not map;
   * `helpers/inspect_model.py` really runs under Splash's own bundled Python and
@@ -110,7 +110,7 @@ def test_the_installed_engine_is_in_the_supported_range() -> None:
 
     info = d.discover(env={"PATH": "/usr/bin:/bin"})
     assert info.found and info.source == "brew"
-    assert info.version is not None and info.version.startswith("1.6."), info.version
+    assert info.version is not None and info.version.startswith("1.7."), info.version
     assert info.support == "supported", info.version
     assert info.pkg is not None and info.pkg.resolve() == SPLASH_PKG.resolve()
     assert info.python is not None and info.python.exists()
@@ -301,11 +301,54 @@ def test_flint_is_compatible_text_only(engine_python: Path) -> None:
 
 @needs_engine
 @needs_network
-def test_flint_s_safetensors_are_refused_as_gguf_only(engine_python: Path) -> None:
+def test_flint_s_plain_release_is_refused_as_unquantized(engine_python: Path) -> None:
+    """Flint loads from an MLX checkpoint from 1.7.1, so its BF16 release gets the
+    format refusal every plain release gets, not the GGUF-only one of 1.4.1."""
     result = inspect("RecursiveSI/flint", engine_python)
     assert not any(r["compatible"] for r in result["results"]), result
     reasons = [r.get("reason") or "" for r in result["results"]]
-    assert any("Flint loads from a GGUF only" in reason for reason in reasons), reasons
+    assert any("this model requires an MLX checkpoint" in reason for reason in reasons), reasons
+
+
+@needs_engine
+@needs_network
+def test_flint_s_mlx_checkpoint_is_compatible(engine_python: Path) -> None:
+    """1.7.1 loads Flint from an MLX checkpoint: its mixed 3/4-bit conversion."""
+    result = inspect("mlx-community/flint-mixed-3-4bit", engine_python)
+    compatible = [r for r in result["results"] if r["compatible"]]
+    assert compatible, [r.get("reason") for r in result["results"]]
+    assert compatible[0]["family"] == "Flint" and compatible[0]["format"] == "mlx"
+    assert compatible[0]["vision"] is False and compatible[0]["draft"] == "incoai/Flint-DFlash2"
+
+
+@needs_engine
+@needs_network
+def test_flash_next_s_mlx_checkpoint_is_compatible(engine_python: Path) -> None:
+    """1.7.1 loads Flash-Next from an MLX checkpoint too, with its vision tower."""
+    result = inspect("mlx-community/Qwen3.8-Flash-Next-4bit", engine_python)
+    compatible = [r for r in result["results"] if r["compatible"]]
+    assert compatible, [r.get("reason") for r in result["results"]]
+    assert compatible[0]["family"] == "Qwen3.8-Flash-Next" and compatible[0]["format"] == "mlx"
+    assert compatible[0]["vision"] is True
+
+
+@needs_engine
+@needs_network
+def test_inkling_2_mini_is_compatible_from_a_gguf_and_an_mlx_checkpoint(
+    engine_python: Path,
+) -> None:
+    """Splash 1.7.2's family, with the vision tower 1.7.3 gives it from either."""
+    gguf = inspect("unsloth/Inkling-2-Mini-GGUF", engine_python, variant="UD-Q4_K_M")
+    compatible = [r for r in gguf["results"] if r["compatible"]]
+    assert compatible, [r.get("reason") for r in gguf["results"]]
+    assert compatible[0]["family"] == "Inkling-2-Mini" and compatible[0]["format"] == "gguf"
+    assert compatible[0]["vision"] is True
+    assert compatible[0]["draft"] == "incoai/Inkling-2-Mini-DFlash2"
+    mlx = inspect("mlx-community/Inkling-2-Mini-4bit", engine_python)
+    compatible = [r for r in mlx["results"] if r["compatible"]]
+    assert compatible, [r.get("reason") for r in mlx["results"]]
+    assert compatible[0]["family"] == "Inkling-2-Mini" and compatible[0]["format"] == "mlx"
+    assert compatible[0]["vision"] is True
 
 
 @needs_engine
