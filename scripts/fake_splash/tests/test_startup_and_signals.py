@@ -325,7 +325,7 @@ def test_sigint_clean_stop(make_engine):
 def test_sigterm_also_stops(make_engine):
     fake = make_engine()
     fake.process.send_signal(signal.SIGTERM)
-    assert fake.process.wait(10) == 0
+    assert fake.process.wait(10) == 0, "".join(fake.stderr[-10:])
 
 
 def test_persistent_cache_flush_and_take_back(tmp_path, make_engine):

@@ -2070,7 +2070,10 @@ def serve(args, argv: list[str]) -> int:
             webui=not args.no_webui,
             argv=argv,
         )
-        server.server_bind()
+        try:
+            server.server_bind()
+        except OSError as error:
+            raise StartupFailed(f"unable to start HTTP server: {error}") from None
         if ANY_ORIGIN in args.allowed_origin and args.api_key is None:
             print_status(
                 "Warning · --allowed-origin '*' without --api-key lets every web "
@@ -2078,11 +2081,17 @@ def serve(args, argv: list[str]) -> int:
                 error=True,
             )
         if config.listen_early:
-            server.server_activate()
+            try:
+                server.server_activate()
+            except OSError as error:
+                raise StartupFailed(f"unable to start HTTP server: {error}") from None
             threading.Thread(target=server.serve_forever, daemon=True).start()
         engine.start()
         if not config.listen_early:
-            server.server_activate()
+            try:
+                server.server_activate()
+            except OSError as error:
+                raise StartupFailed(f"unable to start HTTP server: {error}") from None
         address = f"http://{args.host}:{server.server_port}"
         print_status(engine.ready_line(address))
 
@@ -2095,12 +2104,16 @@ def serve(args, argv: list[str]) -> int:
         if config.listen_early:
             while True:
                 time.sleep(3600)
-        server.serve_forever()
+        # server/server.py's accept loop returns on OSError (a client that reset
+        # before its connection was accepted), and the server stops as if asked; a
+        # stop after Ready is not a startup failure.
+        with contextlib.suppress(OSError):
+            server.serve_forever()
     except StartupFailed as error:
         print_status(f"Error · {error}", error=True)
         exit_code = 1
     except OSError as error:
-        print_status(f"Error · unable to start HTTP server: {error}", error=True)
+        print_status(f"Error · {error}", error=True)
         exit_code = 1
     except KeyboardInterrupt:
         pass
