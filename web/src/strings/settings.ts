@@ -13,7 +13,7 @@ export const settingsStrings = {
   "settings.choice.none": "None",
   "settings.choice.not_installed": "{model} (not installed)",
   "settings.context.auto_note": "Splash chooses the largest context that fits.",
-  "settings.context.footnote": "{tokens} tokens. K means 1,024 tokens and M a million; the maximum is 1,010,000.",
+  "settings.context.footnote": "{tokens} tokens. K means 1,024 tokens and M a million; the maximum is 1,048,576.",
   "settings.context.yarn_note": "Past 256K Splash turns on YaRN: every answer changes, short ones too, and this context keeps its own persistent cache. Use it only when a request needs it.",
   "settings.store_memory.experts_off": "Off · every expert loads",
   "settings.store_memory.ple_off": "Off · the whole table loads",

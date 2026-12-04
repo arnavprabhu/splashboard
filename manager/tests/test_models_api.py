@@ -88,6 +88,8 @@ def test_catalog_lists_no_splash_packages(hub_harness) -> None:
     assert groups == {
         "Qwen3.8-27B": ["mlx", "nvfp4", "gguf"],
         "Qwen3.6-35B-A3B": ["mlx", "gguf"],
+        # Qwen4-35B-A3B (1.7.6) loads from a GGUF or an MLX conversion.
+        "Qwen4-35B-A3B": ["mlx", "gguf"],
         "Flint": ["mlx", "gguf"],
         "Qwen3.5-122B-A10B": ["mlx", "gguf"],
         "Qwen3.8-Flash-Next": ["mlx", "gguf"],

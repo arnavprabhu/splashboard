@@ -63,6 +63,20 @@ TEXT: dict[str, tuple[tuple[str, object], ...]] = {
         ("num_experts", 512),
         ("num_experts_per_tok", 10),
     ),
+    # Qwen4-35B-A3B (1.7.6): the Qwen4 architecture at the 35B-A3B's sizes, its
+    # native window the runtime's (Qwen4Exp.hpp kQwen4_35BLayout).
+    "Qwen4-35B-A3B": (
+        ("model_type", "qwen4_moe_text"),
+        ("max_position_embeddings", 1048576),
+        ("hidden_size", 2048),
+        ("num_hidden_layers", 40),
+        ("vocab_size", 248320),
+        ("num_attention_heads", 16),
+        ("num_key_value_heads", 2),
+        ("head_dim", 256),
+        ("num_experts", 256),
+        ("num_experts_per_tok", 8),
+    ),
     "Flint": (
         ("model_type", "flint"),
         ("max_position_embeddings", 262144),
@@ -128,6 +142,15 @@ DRAFT: dict[str, tuple[tuple[str, object], ...]] = {
         ("hidden_size", 2560),
         ("vocab_size", 248320),
         ("intermediate_size", 7680),
+    ),
+    # RadixArk/Qwen4-35B-A3B-Dflash2: 16 query heads over 2 KV heads of 128, causal
+    # within its block (Splash 1.7.6 notes); the fake states its target's widths.
+    "Qwen4-35B-A3B": (
+        *_DFLASH2,
+        ("num_hidden_layers", 6),
+        ("hidden_size", 2048),
+        ("vocab_size", 248320),
+        ("intermediate_size", 6144),
     ),
     # incoai/Ornith-1.5-122B-DFlash2's and incoai/Flint-DFlash2's config.json
     # (Hub, 2026-10-26).

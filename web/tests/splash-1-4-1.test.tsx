@@ -20,7 +20,7 @@ beforeEach(() => {
 describe('offline catalog', () => {
   it('lists Flint, Ornith-1.5-122B and the pruned Flash-Next', () => {
     const families = Object.fromEntries(catalogSeed().families.map((f) => [f.family, f]));
-    expect(Object.keys(families)).toEqual(['Qwen3.8-27B', 'Qwen3.6-35B-A3B', 'Flint', 'Qwen3.5-122B-A10B', 'Qwen3.8-Flash-Next', 'Inkling-2-Mini']);
+    expect(Object.keys(families)).toEqual(['Qwen4-35B-A3B', 'Qwen3.8-27B', 'Qwen3.6-35B-A3B', 'Flint', 'Qwen3.5-122B-A10B', 'Qwen3.8-Flash-Next', 'Inkling-2-Mini']);
     expect(families['Flint']!.groups.map((g) => g.format)).toEqual(['mlx', 'gguf']);
     const flint = families['Flint']!.groups.flatMap((g) => g.entries);
     expect(flint.map((e) => e.id)).toEqual(['mlx-community/flint-mixed-3-4bit', 'unsloth/flint-GGUF']);

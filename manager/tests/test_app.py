@@ -300,7 +300,7 @@ def test_settings_listeners(client: TestClient) -> None:
 def test_put_settings_invalid(client: TestClient, paths: Paths) -> None:
     doc = _settings(client)
     doc["global"]["serve"]["persistent_cache"] = True
-    doc["global"]["serve"]["max_context"] = "999K"
+    doc["global"]["serve"]["max_context"] = "1025K"
     response = client.put("/api/admin/settings", json=doc)
     assert response.status_code == 422
     error = response.json()["error"]

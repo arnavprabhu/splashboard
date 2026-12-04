@@ -101,7 +101,7 @@ def test_serve_help_lists_every_real_flag(tmp_path):
         (["--announce-served-name"], "--announce-served-name needs --served-model-name"),
         (
             ["--max-context", "1.5M"],
-            "must be 'auto' or a token count up to 1010000, such as 100K or 1M (K = 1024 tokens, M = 1000000 tokens)",
+            "must be 'auto' or a token count up to 1048576, such as 100K or 1M (K = 1024 tokens, M = 1000000 tokens)",
         ),
         (["--max-memory", "2.5"], "must be 'auto' or a positive byte count such as 32G or 2.5G"),
         (["--expert-memory", "0"], "use auto, off, or a size such as 16G"),

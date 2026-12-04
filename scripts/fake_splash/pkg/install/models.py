@@ -351,6 +351,9 @@ def family_of(repo_id: str):
     by_name = {family.name: family for family in _families()}
     if "flash-next" in name:
         return by_name["Qwen3.8-Flash-Next"]
+    # Qwen4-35B-A3B borrows Qwen3.6-35B-A3B's sizes, so it comes first (1.7.6).
+    if "qwen4" in name:
+        return by_name["Qwen4-35B-A3B"]
     if "flint" in name:
         return by_name["Flint"]
     if "inkling" in name:

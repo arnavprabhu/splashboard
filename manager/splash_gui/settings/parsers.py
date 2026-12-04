@@ -22,7 +22,9 @@ REASONING_EFFORTS: tuple[str, ...] = ("none", "minimal", "low", "medium", "high"
 # The models' native window, the most context without --max-context, and the
 # most --max-context takes, which YaRN stretches that window to.
 MAX_CONTEXT_TOKENS = 262144
-MAX_YARN_CONTEXT_TOKENS = 1010000
+# The most --max-context takes (splash/server/serve_options.py MAX_CONTEXT_TOKENS,
+# 1.7.6): Qwen4-35B-A3B's native window, the most any family serves.
+MAX_YARN_CONTEXT_TOKENS = 1048576
 # The suffixes of a --max-context: K, 1024 tokens, and M, a million.
 _CONTEXT_UNITS = {"K": 1024, "M": 1000000}
 VERIFY_ROWS: tuple[str, ...] = ("auto", "all")
@@ -88,7 +90,7 @@ def parse_max_context(value: str) -> int | None:
         tokens = 0
     if not 1 <= tokens <= MAX_YARN_CONTEXT_TOKENS:
         raise ValueError(
-            "must be 'auto' or a token count up to 1010000, such as 100K or 1M "
+            "must be 'auto' or a token count up to 1048576, such as 100K or 1M "
             "(K = 1024 tokens, M = 1000000 tokens)"
         )
     return tokens

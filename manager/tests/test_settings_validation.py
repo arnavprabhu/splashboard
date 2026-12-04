@@ -154,8 +154,8 @@ def test_spec_example_document_is_valid() -> None:
 @pytest.mark.parametrize(
     ("path", "value", "message"),
     [
-        ("serve.max_context", "987K", "must be 'auto' or a token count up to 1010000"),
-        ("serve.max_context", "0", "must be 'auto' or a token count up to 1010000"),
+        ("serve.max_context", "2M", "must be 'auto' or a token count up to 1048576"),
+        ("serve.max_context", "0", "must be 'auto' or a token count up to 1048576"),
         ("serve.max_memory", "lots", "must be 'auto' or a positive byte count such as 32G"),
         ("serve.expert_memory", "0", "use auto, off, or a size such as 16G"),
         ("serve.ple_memory", "lots", "use auto, off, or a size such as 2G"),
@@ -209,7 +209,8 @@ def test_field_errors(path: str, value: Any, message: str) -> None:
         ("serve.thinking_end_text", "\n\nAnswer now.\n</think>"),
         ("serve.thinking_end_text", ""),
         ("serve.max_context", "1M"),
-        ("serve.max_context", "1010000"),
+        ("serve.max_context", "987K"),
+        ("serve.max_context", "1048576"),
         ("serve.max_memory", "27.5G"),
         ("serve.expert_memory", "16G"),
         ("serve.expert_memory", "off"),
@@ -377,7 +378,7 @@ def test_new_engine_options_are_global_and_per_model() -> None:
     for key in ("serve.expert_memory", "serve.ple_memory", "serve.sparse_kv_memory"):
         assert FIELDS_BY_KEY[key].scope == "GM" and FIELDS_BY_KEY[key].advanced
     assert FIELDS_BY_KEY["serve.verify_rows"].choices == ("auto", "all")
-    assert FIELDS_BY_KEY["serve.max_context"].max == 1010000
+    assert FIELDS_BY_KEY["serve.max_context"].max == 1048576
 
 
 def test_auto_disk_tier_does_not_warn() -> None:

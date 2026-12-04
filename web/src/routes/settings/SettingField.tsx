@@ -156,7 +156,7 @@ export function contextToSlider(tokens: number): number {
 }
 
 /** The --max-context a slider position writes: whole K below the top, and 1M (a million tokens,
- * Splash's M) at the top step, which no whole K reaches within Splash's 1,010,000. */
+ * Splash's M) at the top step, which no whole K reaches within Splash's 1,048,576. */
 export function contextFromSlider(log: number): string {
   if (log >= CONTEXT_LOG_MAX) return '1M';
   return `${Math.round(2 ** log / 1024)}K`;

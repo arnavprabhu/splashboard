@@ -76,6 +76,12 @@ _MLX_35B = "mlx-community/Qwen3.6-35B-A3B-4bit"
 _GGUF_35B_Q4 = "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M"
 _GGUF_35B_Q2 = "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL"
 _GGUF_27B_IQ3 = "unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS"
+# Qwen4-35B-A3B (Splash 1.7.6), the model Splash's own app recommends from 24 GB Macs
+# up; UD-Q4_K_M is a 37 GB download with its PLE table, vision projector and draft, and
+# on 24 GB its experts and PLE table stream from the SSD.
+_MLX_QWEN4 = "mlx-community/Qwen4-35B-A3B-4bit"
+_GGUF_QWEN4_Q4 = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
+_QWEN4_NOTE = "Newest, 1.0M-token context"
 _BONSAI = "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0"
 # Flint (Splash 1.4.1), offered beside the recommendations rather than in their place:
 # faster than the 35B-A3B, between it and the 27B in intelligence, and more dependent
@@ -96,12 +102,18 @@ def recommend(preset: PresetId, memory_bytes: int) -> Recommendation:
         if gb >= 48:
             return Recommendation(
                 ModelPick(_MLX_27B, "Best quality"),
-                (ModelPick(_MLX_35B, "Faster alternative"), FLINT_PICK),
+                (
+                    ModelPick(_MLX_35B, "Faster alternative"),
+                    ModelPick(_MLX_QWEN4, _QWEN4_NOTE),
+                    FLINT_PICK,
+                ),
                 "≥ 48 GB",
             )
         if gb >= 36:
             return Recommendation(
-                ModelPick(_GGUF_35B_Q4, "Fits with room for context"), (FLINT_PICK,), "36–47 GB"
+                ModelPick(_GGUF_35B_Q4, "Fits with room for context"),
+                (ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE), FLINT_PICK),
+                "36–47 GB",
             )
         return Recommendation(
             ModelPick(
@@ -113,16 +125,40 @@ def recommend(preset: PresetId, memory_bytes: int) -> Recommendation:
             "24–35 GB",
         )
     if preset == "chat":
+        if gb >= 48:
+            return Recommendation(
+                ModelPick(_MLX_QWEN4, _QWEN4_NOTE),
+                (ModelPick(_MLX_35B, "Faster, with vision"), FLINT_PICK),
+                "≥ 48 GB",
+            )
         if gb >= 36:
             return Recommendation(
-                ModelPick(_MLX_35B, "Fast, with vision"), (FLINT_PICK,), "≥ 36 GB"
+                ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE + ", fits with room for context"),
+                (ModelPick(_MLX_35B, "Faster, with vision"), FLINT_PICK),
+                "36–47 GB",
             )
-        return Recommendation(ModelPick(_BONSAI, "7.2 GB, with vision"), (), "24–35 GB")
+        return Recommendation(
+            ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE + ", streams its experts and PLE table"),
+            (ModelPick(_BONSAI, "7.2 GB, with vision"),),
+            "24–35 GB",
+        )
+    if gb >= 48:
+        return Recommendation(
+            ModelPick(_MLX_QWEN4, _QWEN4_NOTE),
+            (ModelPick(_MLX_35B, "About 210 tok/s on an M5 Pro"), FLINT_PICK),
+            "≥ 48 GB",
+        )
     if gb >= 36:
         return Recommendation(
-            ModelPick(_MLX_35B, "About 210 tok/s on an M5 Pro"), (FLINT_PICK,), "≥ 36 GB"
+            ModelPick(_MLX_35B, "About 210 tok/s on an M5 Pro"),
+            (ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE), FLINT_PICK),
+            "36–47 GB",
         )
-    return Recommendation(ModelPick(_GGUF_35B_Q2, "MoE at 2-bit"), (), "24–35 GB")
+    return Recommendation(
+        ModelPick(_GGUF_35B_Q2, "MoE at 2-bit"),
+        (ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE + ", streams its experts and PLE table"),),
+        "24–35 GB",
+    )
 
 
 # The context ladder for "128K (or the largest that fits)", in tokens.

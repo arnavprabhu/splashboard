@@ -274,7 +274,7 @@ def test_repair_drops_only_bad_values(paths: Paths) -> None:
         json.dumps(
             {
                 "version": 1,
-                "global": {"serve": {"max_context": "999K", "queue_size": 8}, "bogus": {"x": 1}},
+                "global": {"serve": {"max_context": "1025K", "queue_size": 8}, "bogus": {"x": 1}},
             }
         )
     )
@@ -357,8 +357,8 @@ def test_other_presets_valid(preset: Any) -> None:
         ("coding", 64, "mlx-community/Qwen3.8-27B-4bit"),
         ("coding", 36, "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M"),
         ("coding", 24, "unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS"),
-        ("chat", 48, "mlx-community/Qwen3.6-35B-A3B-4bit"),
-        ("chat", 24, "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0"),
+        ("chat", 48, "mlx-community/Qwen4-35B-A3B-4bit"),
+        ("chat", 24, "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"),
         ("speed", 36, "mlx-community/Qwen3.6-35B-A3B-4bit"),
         ("speed", 32, "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL"),
     ],

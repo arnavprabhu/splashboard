@@ -2398,7 +2398,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
+            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
             /**
              * Format
              * @enum {string}
@@ -2447,7 +2447,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
+            family: "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
             /** Label */
             label: string;
             /** Groups */
@@ -3638,7 +3638,7 @@ export interface components {
              */
             kind: "model" | "draft";
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
         };
         /** ImportCandidates */
         ImportCandidates: {
@@ -3671,7 +3671,7 @@ export interface components {
              */
             badge: "compatible" | "text_only" | "incompatible" | "not_clef_accurate" | "checking";
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /** Format */
             format?: ("mlx" | "gguf" | "legacy") | null;
             /** Checkpoint */
@@ -3714,7 +3714,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /**
              * Format
              * @enum {string}
@@ -4278,7 +4278,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen4-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
             /**
              * Format
              * @enum {string}
