@@ -350,6 +350,10 @@ class ServeSettings:
     activations: str = "auto"
     max_concurrent_requests: int = 4
     chat_template_file: str | None = None
+    # 1.7.4 to 1.7.6: --weights, --cache-history-spacing and --shutdown-timeout.
+    weights: str = "original"
+    cache_history_spacing: int = 8192
+    shutdown_timeout: float = 5.0
 
     @property
     def cache_disk_quota(self) -> int:

@@ -94,6 +94,8 @@ def serve_flags(
         argv += _opt("--revision", serve.revision)
     if serve.draft_model:
         argv += _opt("--draft-model", serve.draft_model)
+    if serve.draft_revision:
+        argv += _opt("--draft-revision", serve.draft_revision)
     if serve.language_only:
         argv.append("--language-only")
     if serve.offline:
@@ -124,6 +126,8 @@ def serve_flags(
         argv += ["--kv-format", serve.kv_format]
     if p.parse_state_format(serve.state_format) != "fp32":
         argv += ["--state-format", serve.state_format]
+    if p.parse_weights(serve.weights) != "original":
+        argv += ["--weights", serve.weights]
     if p.parse_cached_states(serve.cached_states) != "int8":
         argv += ["--cached-states", serve.cached_states]
     if p.parse_activations(serve.activations) != "auto":
@@ -145,6 +149,11 @@ def serve_flags(
         argv += ["--max-cache-disk", serve.max_cache_disk.strip()]
     if cache_writes:
         argv += ["--max-cache-disk-writes", serve.max_cache_disk_writes.strip()]
+    if (
+        p.parse_cache_history_spacing(serve.cache_history_spacing)
+        != p.DEFAULT_CACHE_HISTORY_SPACING
+    ):
+        argv += ["--cache-history-spacing", serve.cache_history_spacing.strip()]
     if serve.persistent_cache:
         argv += ["--persistent-cache", "--cache-dir", str(cache_dir)]
     if p.parse_max_context(serve.max_context) is not None:
@@ -157,6 +166,8 @@ def serve_flags(
         argv += ["--max-image-pixels", str(serve.max_image_pixels)]
     if serve.request_timeout is not None:
         argv += ["--request-timeout", _number(p.parse_request_timeout(repr(serve.request_timeout)))]
+    if p.parse_shutdown_timeout(serve.shutdown_timeout) != p.DEFAULT_SHUTDOWN_TIMEOUT:
+        argv += ["--shutdown-timeout", serve.shutdown_timeout.strip()]
     if p.parse_queue_size(str(serve.queue_size)) != p.DEFAULT_QUEUE_SIZE:
         argv += ["--queue-size", str(serve.queue_size)]
     requests = p.parse_concurrent_requests(str(serve.max_concurrent_requests))

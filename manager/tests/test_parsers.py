@@ -144,6 +144,15 @@ CASES: dict[str, tuple[str, list[str]]] = {
         "serve_options.parse_idle_release",
         ["10m", "off", "OFF", "600", "90s", "2h", "0", "-1m", "nan", "x", ""],
     ),
+    # 1.7.4 and 1.7.5's, against the engine's own parsers too.
+    "parse_shutdown_timeout": (
+        "serve_options.parse_shutdown_timeout",
+        ["5", "10s", "off", "OFF", "0", "15", "15.1", "16", "-1", "1m", "x", ""],
+    ),
+    "parse_cache_history_spacing": (
+        "serve_options.parse_cache_history_spacing",
+        ["8K", "4K", "4096", "4095", "1M", "1048576", "1048577", "2M", "abc", ""],
+    ),
     "parse_queue_size": ("serve_options.parse_queue_size", ["32", "0", "-1", "1.5", "abc", "1"]),
     "parse_decode_share": (
         "serve_options.parse_decode_share",
@@ -336,6 +345,22 @@ def _ours(name: str, value: str) -> list[Any]:
             "parse_idle_release",
             "0",
             ["err", "must be off or a positive duration such as 30m, 2h or 600"],
+        ),
+        ("parse_shutdown_timeout", "off", ["ok", 0.0]),
+        ("parse_shutdown_timeout", "10s", ["ok", 10.0]),
+        (
+            "parse_shutdown_timeout",
+            "16",
+            ["err", "must be off, 0 or a duration of at most 15 seconds such as 5 or 10s"],
+        ),
+        ("parse_cache_history_spacing", "8K", ["ok", 8192]),
+        (
+            "parse_cache_history_spacing",
+            "4095",
+            [
+                "err",
+                "must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)",
+            ],
         ),
         ("parse_queue_size", "0", ["err", "must be a positive number of requests such as 32"]),
         ("parse_decode_share", "0", ["ok", 0.0]),

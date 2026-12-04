@@ -19,6 +19,8 @@ export const settingsStrings = {
   "settings.store_memory.ple_off": "Off · the whole table loads",
   "settings.choice.serve.verify_rows.auto": "Auto · faster, MoE output can vary",
   "settings.choice.serve.verify_rows.all": "All rows · reproducible MoE decoding",
+  "settings.choice.serve.weights.original": "Original · every weight as stored",
+  "settings.choice.serve.weights.auto": "Auto · Q8_0 16-bit projections, about half their memory",
   "settings.duration.toggle": "Set a request timeout",
   "settings.field.serve.max_cache_disk.label": "SSD cache limit",
   "settings.cache_disk.off": "Off",

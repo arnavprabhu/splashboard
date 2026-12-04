@@ -3458,6 +3458,12 @@ export interface components {
              * @default 4
              */
             max_concurrent_requests: number;
+            /**
+             * Weights
+             * @default original
+             * @enum {string}
+             */
+            weights: "original" | "auto";
             /** Reasoning Effort */
             reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /**
@@ -3492,6 +3498,11 @@ export interface components {
              */
             max_cache_disk_writes: string;
             /**
+             * Cache History Spacing
+             * @default 8K
+             */
+            cache_history_spacing: string;
+            /**
              * Persistent Cache
              * @default false
              */
@@ -3513,6 +3524,11 @@ export interface components {
             max_image_pixels: number;
             /** Request Timeout */
             request_timeout?: number | null;
+            /**
+             * Shutdown Timeout
+             * @default 5
+             */
+            shutdown_timeout: string;
             /**
              * Queue Size
              * @default 32
@@ -4398,6 +4414,8 @@ export interface components {
             revision?: string | null;
             /** Draft Model */
             draft_model?: string | null;
+            /** Draft Revision */
+            draft_revision?: string | null;
             /** Language Only */
             language_only?: boolean;
             /** Served Model Names */

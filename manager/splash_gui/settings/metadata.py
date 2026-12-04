@@ -235,6 +235,16 @@ FIELDS: tuple[FieldMeta, ...] = (
         advanced=True,
     ),
     _serve(
+        "serve.draft_revision",
+        "Draft revision",
+        "Branch, tag or commit of the draft repository; a 40-hex commit never moves (pin).",
+        "models_storage",
+        "text",
+        "--draft-revision",
+        scope="M",
+        advanced=True,
+    ),
+    _serve(
         "serve.served_model_names",
         "Aliases",
         "Extra API model names (aliases).",
@@ -327,6 +337,21 @@ FIELDS: tuple[FieldMeta, ...] = (
         warnings=("bf16: results differ from fp32 in the last bits.",),
     ),
     _serve(
+        "serve.weights",
+        "Weight loading",
+        "Original loads every weight as the model's files store it. Auto loads the BF16 "
+        "and F16 projections, experts and output head in the form the engine picks—Q8_0, "
+        "about half their memory and of the bytes a token reads—as Splash 1.7.3 loaded a "
+        "checkpoint's; experts MXFP8 holds exactly load as MXFP8 either way. Answers can "
+        "differ.",
+        "memory_context",
+        "select",
+        "--weights",
+        advanced=True,
+        choices=("original", "auto"),
+        warnings=("auto: answers can differ from the stored weights.",),
+    ),
+    _serve(
         "serve.max_memory",
         "Memory ceiling",
         "Ceiling on Metal allocations (not total process memory). Auto or a size such as 28G.",
@@ -412,6 +437,18 @@ FIELDS: tuple[FieldMeta, ...] = (
         "size",
         "--max-cache-disk-writes",
         advanced=True,
+    ),
+    _serve(
+        "serve.cache_history_spacing",
+        "History spacing",
+        "How far apart the SSD cache writes a conversation's earlier turns, once it goes "
+        "on: a turn regenerated or edited there recomputes from the nearest one, so a "
+        "smaller spacing recomputes less and writes more. 8K by default; 4K at least.",
+        "cache",
+        "text",
+        "--cache-history-spacing",
+        advanced=True,
+        unit="tokens",
     ),
     _serve(
         "serve.sparse_kv_memory",
@@ -554,6 +591,17 @@ FIELDS: tuple[FieldMeta, ...] = (
         "requests_limits",
         "duration",
         "--request-timeout",
+        unit="s",
+    ),
+    _serve(
+        "serve.shutdown_timeout",
+        "Stop timeout",
+        "On a stop, how long running requests get to finish while new and waiting ones "
+        "get 503; a second stop ends them at once. 5 seconds by default, 15 at most; 0 or "
+        "off ends them at once.",
+        "requests_limits",
+        "text",
+        "--shutdown-timeout",
         unit="s",
     ),
     _serve(
