@@ -28,6 +28,7 @@ KNOWN_FLAGS = frozenset(
         "--mmproj",
         "--revision",
         "--draft-model",
+        "--draft-revision",
         "--language-only",
         "--offline",
         "--host",
@@ -40,6 +41,7 @@ KNOWN_FLAGS = frozenset(
         "--kv-format",
         "--state-format",
         "--cached-states",
+        "--cache-history-spacing",
         "--activations",
         "--chat-template-file",
         "--max-concurrent-requests",
@@ -56,6 +58,10 @@ KNOWN_FLAGS = frozenset(
         "--max-memory",
         "--max-cache-disk",
         "--max-cache-disk-writes",
+        "--shutdown-timeout",
+        # 1.7.4/1.7.5's weight loading mode; no setting of its own yet, so it stays
+        # available in engine.extra_flags (as these others do).
+        "--weights",
         "--persistent-cache",
         "--cache-dir",
         "--max-context",

@@ -43,6 +43,8 @@ CASES: dict[str, tuple[str, list[str]]] = {
             "987K",
             "1010000",
             "1010001",
+            "1048576",
+            "1048577",
             "2M",
             "1.5M",
             "+1M",
@@ -253,10 +255,10 @@ def _ours(name: str, value: str) -> list[Any]:
         ("parse_max_context", "1M", ["ok", 1000000]),
         (
             "parse_max_context",
-            "1010001",
+            "1048577",
             [
                 "err",
-                "must be 'auto' or a token count up to 1010000, such as 100K or 1M "
+                "must be 'auto' or a token count up to 1048576, such as 100K or 1M "
                 "(K = 1024 tokens, M = 1000000 tokens)",
             ],
         ),

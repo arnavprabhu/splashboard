@@ -30,7 +30,8 @@ def test_release_is_1_7_3():
     assert json.loads((PKG / "release.json").read_text())["version"] == "1.7.3"
 
 
-def test_the_families_are_splash_1_7_3s():
+def test_the_families_are_splash_1_7_6s():
+    """1.7.3's six plus Qwen4-35B-A3B, which 1.7.6 adds between Flash-Next and Flint."""
     families = importlib.import_module("install.families")
 
     assert [f.name for f in families.FAMILIES] == [
@@ -38,9 +39,13 @@ def test_the_families_are_splash_1_7_3s():
         "Qwen3.6-35B-A3B",
         "Qwen3.5-122B-A10B",
         "Qwen3.8-Flash-Next",
+        "Qwen4-35B-A3B",
         "Flint",
         "Inkling-2-Mini",
     ]
+    qwen4 = families.named("Qwen4-35B-A3B")
+    assert qwen4.draft_repo == "RadixArk/Qwen4-35B-A3B-Dflash2"
+    assert qwen4.vision is True
     inkling = families.named("Inkling-2-Mini")
     assert inkling.draft_repo == "incoai/Inkling-2-Mini-DFlash2"
     # GGUF or an MLX conversion, with vision (its tower or a projector).
@@ -51,9 +56,9 @@ def test_inkling_serves_a_million_tokens_without_yarn(tmp_path):
     with FakeSplash(tmp_path, model=INKLING) as engine:
         status = engine.json("GET", "/status")[1]
         budget = status["memory_plan"]["budget"]
-        # Its window is 1,048,576 tokens, past the ceiling every family stays
+        # Its window is 1,048,576 tokens, the ceiling every family stays
         # within, and it has no RoPE to stretch.
-        assert budget["context_bounds"]["window"] == 1_010_000
+        assert budget["context_bounds"]["window"] == 1_048_576
         assert status["identity"]["cache"]["rope_scaling"] is None
         model = status["memory_plan"]["model"]
         assert model["model_name"] == "Inkling-2-Mini"

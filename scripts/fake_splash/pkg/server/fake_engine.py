@@ -78,6 +78,9 @@ EXPERT_LAYERS = {"Qwen3.6-35B-A3B": 40, "Qwen3.8-Flash-Next": 48, "Qwen3.5-122B-
 # attends in all 49 layers, 35 of them over a sliding window of 513 keys; it has
 # no GDN layers, so a lane's state is the draft's rings and window alone.
 FAMILY_GEOMETRY = {
+    # Qwen4-35B-A3B (1.7.6): 40 layers, one in four attending, 2 KV heads of 256;
+    # its UD-Q4_K_M target and RadixArk's draft (Splash 1.7.6 docs).
+    "Qwen4-35B-A3B": (10, 2, 256, 33_555 * MIB, 754 * MIB),
     "Qwen3.5-122B-A10B": (12, 2, 256, 74_000 * MIB, 1_780 * MIB),
     "Flint": (49, 4, 128, 23_300 * MIB, 770 * MIB),
     # Twenty-four weight layers, twelve of them (6 to 17) applied three times: 48
@@ -380,6 +383,9 @@ QWEN38_TEMPLATE_EFFORT = "xhigh"
 
 def _family(model: str) -> str:
     name = model.lower()
+    # Qwen4-35B-A3B has Qwen3.6-35B-A3B's sizes, so it comes first (1.7.6).
+    if "qwen4" in name:
+        return "Qwen4-35B-A3B"
     if "flint" in name:
         return "Flint"
     if "inkling" in name:
@@ -658,7 +664,13 @@ class MemoryPlan:
     def lane_state_bytes(settings: ServeSettings) -> int:
         """One lane's state; --state-format bf16 (1.3.2) halves each recurrent state."""
         family = _family(settings.model)
-        state = {"Qwen3.6-35B-A3B": 96, "Qwen3.5-122B-A10B": 140, "Flint": 2}.get(family, 160) * MIB
+        states = {
+            "Qwen3.6-35B-A3B": 96,
+            "Qwen4-35B-A3B": 64,
+            "Qwen3.5-122B-A10B": 140,
+            "Flint": 2,
+        }
+        state = states.get(family, 160) * MIB
         return state // 2 if settings.state_format == "bf16" else state
 
     def status_json(self, valid: bool = True) -> dict:

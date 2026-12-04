@@ -308,8 +308,9 @@ def test_helper_against_real_splash() -> None:
     assert flags["--kv-format"].choices == ["int8", "bf16"]
     assert flags["--queue-size"].default == 32
     assert flags["--api-key"].secret and flags["--api-key"].environment == "SPLASH_API_KEY"
-    # Splash 1.7.3 has no option the settings don't map (it adds none); --model-dir and --mmproj are
-    # known (the GUI serves installed models only).
+    # 1.7.4–1.7.6's --weights, --draft-revision, --shutdown-timeout and
+    # --cache-history-spacing are known without settings yet; --model-dir and --mmproj
+    # are known (the GUI serves installed models only).
     for flag in ("--model-dir", "--mmproj"):
         assert flags[flag].known and flags[flag].source == "launcher", flag
     assert options.unknown() == []

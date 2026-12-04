@@ -908,11 +908,12 @@ class ProfilesUpdate(ApiModel):
 # Models -------------------------------------------------------------------------
 
 ModelFormat = Literal["mlx", "gguf", "legacy"]
-# The families Splash serves (splash/install/families.py `FAMILIES`, 1.7.2): Ornith-1.5-122B
+# The families Splash serves (splash/install/families.py `FAMILIES`, 1.7.6): Ornith-1.5-122B
 # is the Qwen3.5-122B-A10B family, a fine-tune of it.
 Family = Literal[
     "Qwen3.8-27B",
     "Qwen3.6-35B-A3B",
+    "Qwen4-35B-A3B",
     "Qwen3.5-122B-A10B",
     "Qwen3.8-Flash-Next",
     "Flint",

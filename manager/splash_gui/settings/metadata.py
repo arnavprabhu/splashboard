@@ -338,14 +338,15 @@ FIELDS: tuple[FieldMeta, ...] = (
         "serve.max_context",
         "Context limit",
         "Context limit; Auto = the largest that fits, up to the 256K native window. Up to "
-        "1,010,000 (K = 1024, M = a million); past 256K Splash turns on YaRN, which changes "
+        "1,048,576 (K = 1024, M = a million; Qwen4-35B-A3B's native window); past 256K "
+        "Splash turns on YaRN, which changes "
         "answers at every length and gives the persistent cache a separate namespace.",
         "memory_context",
         "context",
         "--max-context",
         scope="GM",
         min=4096,
-        max=1010000,
+        max=1048576,
         unit="tokens",
         warnings=("Past 256K: YaRN changes answers at every length.",),
     ),

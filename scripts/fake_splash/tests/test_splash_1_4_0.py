@@ -31,7 +31,7 @@ def _failed(fake, timeout: float = 20.0) -> int:
 
 def test_the_serve_options_parse_as_splash_1_4_0_does(tmp_path):
     for args, message in (
-        (["--max-context", "1010001"], "must be 'auto' or a token count up to 1010000, such as 100K or 1M"),
+        (["--max-context", "1048577"], "must be 'auto' or a token count up to 1048576, such as 100K or 1M"),
         (["--max-memory", "-5"], "must be 'auto' or a positive byte count such as 32G or 2.5G"),
         (["--ple-memory", "lots"], "use auto, off, or a size such as 2G"),
     ):

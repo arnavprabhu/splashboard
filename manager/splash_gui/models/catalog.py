@@ -4,9 +4,9 @@ The seed lists repositories only; sizes, licenses, vision and the GGUF variant
 table come from the Hub at runtime (`HfClient.repo_info`, cached for a day).
 
 The memory estimate:
-`target + draft (~0.7 GB; 1.2 GB for Flash-Next, 1.9 GB for Ornith-1.5-122B) +
-vision (~0.9 GB unless language-only or text-only Flint) + KV runway (~0.5 GB) +
-2 GB reserve`. A MoE model too large for
+`target + draft (~0.7 GB; 0.79 GB for Qwen4-35B-A3B, 1.2 GB for Flash-Next,
+1.9 GB for Ornith-1.5-122B) + vision (~0.9 GB unless language-only or text-only
+Flint) + KV runway (~0.5 GB) + 2 GB reserve`. A MoE model too large for
 that can still run with its routed experts (and Flash-Next's PLE table) streamed
 from the SSD (`streamed_need`), which the fit calls "streams". Splash's own
 startup budget check stays the authority.
@@ -34,6 +34,8 @@ FAMILY_DRAFT_BYTES: dict[str, int] = {
     "Qwen3.8-Flash-Next": 1_210_000_000,
     "Qwen3.5-122B-A10B": 1_860_574_768,
     "Flint": 805_137_472,
+    # RadixArk/Qwen4-35B-A3B-Dflash2's model.safetensors, 0.79 GB (Hub, 2026-12-04).
+    "Qwen4-35B-A3B": 790_326_352,
     # incoai/Inkling-2-Mini-DFlash2's model.safetensors, 0.99 GB (Hub, 2026-11-25).
     "Inkling-2-Mini": 990_000_000,
 }
@@ -48,7 +50,7 @@ DENSE_FAMILIES = frozenset({"Qwen3.8-27B"})
 # The context each family serves at most: the native window, stretched by YaRN to
 # 1,010,000 tokens for the Qwen families. Flint's full layers have no RoPE to
 # stretch, so its window is all it serves (Flint.hpp; ModelDescriptor.mm servedFor).
-# Inkling-2-Mini has no such limit: it serves up to Splash's 1,010,000-token ceiling,
+# Inkling-2-Mini has no such limit: it serves up to Splash's 1,048,576-token ceiling,
 # below its own 1,048,576 window (Inkling2Loop.hpp `nativeContextTokens`).
 FAMILY_MAX_CONTEXT: dict[str, int] = {"Flint": 262_144}
 VISION_BYTES = int(0.9 * GIB)
@@ -61,6 +63,26 @@ RESERVE_BYTES = 2 * GIB
 # targets" names nvidia/Qwen3.8-27B-NVFP4). Both NVFP4 rows were checked on the Hub
 # on 2026-10-14.
 SEED: list[tuple[str, str, str, str, str | None]] = [
+    # Qwen4-35B-A3B (Splash 1.7.6): the Qwen4 architecture at Qwen3.6-35B-A3B's
+    # sizes, with QSA block-sparse attention, a PLE table and a native 1,048,576-token
+    # window. Splash's own app recommends UD-Q4_K_M and the MLX 4-bit from 24 GB Macs
+    # up. Sizes and the draft checked on the Hub on 2026-12-04.
+    (
+        "Qwen4-35B-A3B",
+        "unsloth/Qwen4-35B-A3B-GGUF",
+        "gguf",
+        "Recommended: UD-Q4_K_M (about 37 GB with its PLE table, vision projector and "
+        "draft; streams its experts and PLE table on a 24 GB Mac).",
+        "74.0 tok/s decode at 489K tokens on an M5 Max, with a 1.5 GiB block cache "
+        "(Splash 1.7.6 notes)",
+    ),
+    (
+        "Qwen4-35B-A3B",
+        "mlx-community/Qwen4-35B-A3B-4bit",
+        "mlx",
+        "MLX 4-bit, about 32 GB of weights, with its vision tower; fits a 48 GB Mac.",
+        None,
+    ),
     (
         "Qwen3.8-27B",
         "mlx-community/Qwen3.8-27B-4bit",
@@ -209,6 +231,9 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
 DRAFT_REPOS: dict[str, str] = {
     "Qwen3.8-27B": "incoai/Qwen3.8-27B-DFlash2",
     "Qwen3.6-35B-A3B": "incoai/Qwen3.6-35B-A3B-DFlash2",
+    # RadixArk's, not incoai's: Qwen4-35B-A3B's draft reads the next layer's
+    # hyper-connection mix (splash/install/families.py, 1.7.6).
+    "Qwen4-35B-A3B": "RadixArk/Qwen4-35B-A3B-Dflash2",
     "Qwen3.8-Flash-Next": "incoai/Qwen3.8-Flash-Next-DFlash2",
     "Qwen3.5-122B-A10B": "incoai/Ornith-1.5-122B-DFlash2",
     "Flint": "incoai/Flint-DFlash2",
@@ -224,6 +249,7 @@ NO_DRAFT = (
 FAMILY_LABELS: dict[str, str] = {
     "Qwen3.8-27B": "Qwen3.8-27B dense",
     "Qwen3.6-35B-A3B": "Qwen3.6-35B-A3B MoE",
+    "Qwen4-35B-A3B": "Qwen4-35B-A3B MoE",
     "Qwen3.8-Flash-Next": "Qwen3.8-Flash-Next MoE",
     "Qwen3.5-122B-A10B": "Ornith-1.5-122B MoE",
     "Flint": "Flint MoE",
@@ -335,6 +361,10 @@ def family_guess(repo_id: str) -> str | None:
     name = repo_id.lower()
     if "flash-next" in name:
         return "Qwen3.8-Flash-Next"
+    # Before "35b-a3b": Qwen4-35B-A3B has the older family's sizes but is its own
+    # family (install/families.py, 1.7.6).
+    if "qwen4" in name:
+        return "Qwen4-35B-A3B"
     if "flint" in name:
         return "Flint"
     if "inkling" in name:
@@ -357,6 +387,9 @@ def family_guess(repo_id: str) -> str | None:
 KV_GEOMETRY: dict[str, tuple[int, int, int]] = {
     "Qwen3.8-27B": (16, 4, 256),
     "Qwen3.6-35B-A3B": (10, 2, 256),
+    # Qwen4-35B-A3B: 40 layers, a full-attention layer every fourth (Qwen4Exp.hpp
+    # kQwen4_35BLayout `fullAttentionPeriod` 4), 2 KV heads of 256.
+    "Qwen4-35B-A3B": (10, 2, 256),
     "Qwen3.5-122B-A10B": (12, 2, 256),
     "Qwen3.8-Flash-Next": (12, 2, 256),
     "Flint": (14, 4, 128),
@@ -374,11 +407,14 @@ WINDOWED_KV: dict[str, tuple[int, int]] = {
     "Flint": (35, (16 + 64 + 1) * 32),
     "Inkling-2-Mini": (40, 1023),
 }
-# Flash-Next's KV pages also hold its sparse attention indexer's pooled keys: 128
-# values in bf16 per block of 4 tokens in each attention layer, 64 bytes a token a
-# layer (runtime/ops/PagedKv.hpp `indexBytesPerLayerPage`; Qwen4Exp.hpp
-# `indexerHeadDimension`, `indexerBlockTokens`).
-KV_INDEX_BYTES_PER_LAYER_TOKEN: dict[str, int] = {"Qwen3.8-Flash-Next": 128 * 2 // 4}
+# The Qwen4 architecture's KV pages also hold its sparse attention indexer's pooled
+# keys: 128 values in bf16 per block of 4 tokens in each attention layer, 64 bytes a
+# token a layer (runtime/ops/PagedKv.hpp `indexBytesPerLayerPage`; Qwen4Exp.hpp
+# `indexerHeadDimension`, `indexerBlockTokens`). Qwen4-35B-A3B shares it.
+KV_INDEX_BYTES_PER_LAYER_TOKEN: dict[str, int] = {
+    "Qwen3.8-Flash-Next": 128 * 2 // 4,
+    "Qwen4-35B-A3B": 128 * 2 // 4,
+}
 
 
 def kv_bytes(family: str, tokens: int, *, bf16: bool = False) -> int:
@@ -406,6 +442,11 @@ def kv_bytes(family: str, tokens: int, *, bf16: bool = False) -> int:
 STATE_STAGING_BYTES: dict[str, int] = {
     "Qwen3.8-27B": 153 * 1024**2,
     "Qwen3.6-35B-A3B": 64 * 1024**2,
+    # Qwen3.6-35B-A3B's GDN state (same 30 GDN layers of 16 key and 32 value heads of
+    # 128), plus its PLE convolution's history (9 streams of 8,192 values in bf16,
+    # 147,456 bytes) and its indexer's pending keys (10 layers × 3 × 128 × 2, 7,680)
+    # QwenHybridLayout.hpp `gdnStateLayout`, `pleHistoryBytes`, `indexerPendingBytes`.
+    "Qwen4-35B-A3B": 64 * 1024**2 + 155_136,
     "Qwen3.8-Flash-Next": 113 * 1024**2,
     # 36 GDN layers of 64 heads of 128 × 128 fp32 (144 MiB) with their convolution
     # (Qwen3_6Moe.hpp kQwen3_5_122BLayout); an estimate like Flash-Next's.
@@ -458,6 +499,9 @@ def memory_need(
 # Flint's 256 of 3 × 2048 × 512 in each of its 47 MoE layers, 38B of 40B (Flint.hpp).
 STREAMED_EXPERTS: dict[str, tuple[float, int]] = {
     "Qwen3.6-35B-A3B": (0.9, 40),
+    # 19,233 MiB of its 22,569 MiB outside the PLE table, over 40 layers (Splash 1.7.6
+    # `docs/validate.md`, UD-Q4_K_M on 2026-12-03).
+    "Qwen4-35B-A3B": (19_233 / 22_569, 40),
     "Qwen3.8-Flash-Next": (0.9, 48),
     "Qwen3.5-122B-A10B": (0.95, 48),
     "Flint": (0.94, 47),
@@ -468,7 +512,12 @@ STREAMED_EXPERTS: dict[str, tuple[float, int]] = {
 # Flash-Next's PLE table: 320M rows of 160 values, 28.8 GB in IQ4_NL (DEVELOPMENT.md),
 # the second file of each ISTA-DASLab variant. Without a header to read, a variant's
 # table is taken as that, or 45% of its bytes when it is smaller than 64 GB.
-PLE_BYTES: dict[str, int] = {"Qwen3.8-Flash-Next": 28_800_000_000}
+# Qwen4-35B-A3B's: 160M rows of 128 values, 11.5 GB in IQ4_NL, the second file of each
+# Unsloth variant (Splash 1.7.6 notes; docs/validate.md gives 10,986 MiB).
+PLE_BYTES: dict[str, int] = {
+    "Qwen3.8-Flash-Next": 28_800_000_000,
+    "Qwen4-35B-A3B": 11_520_258_240,
+}
 PLE_SHARE = 0.45
 PLE_CACHE_MAX = 512 * 1024**2
 

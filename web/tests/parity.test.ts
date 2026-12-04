@@ -70,7 +70,7 @@ const CASES: Record<string, string[]> = {
   parse_request_timeout: ['3600', '2.5', '30m', '2h', '90s', '1.5h', ' 30M ', '1_0m', '1e3', '0', '-1', '0m', 'm', '', 'off', 'inf', 'nan', '1e400', '10 m', '30d', '5mm'],
   parse_idle_release: ['off', 'OFF', ' off ', '10m', '600', '90s', '2h', '0', '-5m', 'never', '', '1.5h', 'inf'],
   parse_max_context: ['auto', 'AUTO', '100K', '100k', '256K', '257K', '262144', '262145', '1', '0', '-1', '1.5K', 'K', '', ' 64 K', '1_0K',
-    '512K', '1M', '1m', '986K', '987K', '1010000', '1010001', '2M', '1.5M', '+1M', 'M'],
+    '512K', '1M', '1m', '986K', '987K', '1010000', '1010001', '1048576', '1048577', '2M', '1.5M', '+1M', 'M'],
   model_id: [
     'mlx-community/Qwen3.8-27B-4bit',
     'unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_XL',

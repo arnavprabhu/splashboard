@@ -298,7 +298,7 @@ export function stepViews(steps: readonly Step[], current: Step | null | undefin
  * What the Claude Desktop gateway answers on `/v1/models` for the current slots
  * (manager/splash_gui/integrations/service.py `models`): one entry per slot, named after its
  * target, else the active model, else "Splash", with that target's context from `/v1/models`
- * (past 256K with YaRN, up to 1,010,000 tokens), else the active engine's, the native window when
+ * (past 256K with YaRN, up to 1,048,576 tokens), else the active engine's, the native window when
  * neither is known. Computed here because the gateway listens on its own loopback port without
  * CORS, and only while connected.
  */
