@@ -167,7 +167,7 @@ class EffectiveServe:
     sparse_kv_memory: str = "auto"
     verify_rows: str = "auto"
     cached_states: str = "int8"
-    activations: str = "auto"
+    activations: str | None = None
     chat_template_file: str | None = None
     max_concurrent_requests: int = 4
     reasoning_effort: str | None = None
@@ -210,7 +210,7 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         sparse_kv_memory=str(v("serve.sparse_kv_memory")),
         verify_rows=str(v("serve.verify_rows")),
         cached_states=str(v("serve.cached_states")),
-        activations=str(v("serve.activations")),
+        activations=v("serve.activations"),
         chat_template_file=v("serve.chat_template_file"),
         max_concurrent_requests=int(v("serve.max_concurrent_requests")),
         reasoning_effort=v("serve.reasoning_effort"),

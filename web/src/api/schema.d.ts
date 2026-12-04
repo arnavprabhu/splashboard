@@ -3445,12 +3445,8 @@ export interface components {
              * @enum {string}
              */
             cached_states: "int8" | "exact";
-            /**
-             * Activations
-             * @default auto
-             * @enum {string}
-             */
-            activations: "auto" | "bf16";
+            /** Activations */
+            activations?: ("auto" | "bf16") | null;
             /** Chat Template File */
             chat_template_file?: string | null;
             /**
@@ -4425,11 +4421,8 @@ export interface components {
              * @enum {string}
              */
             cached_states?: "int8" | "exact";
-            /**
-             * Activations
-             * @enum {string}
-             */
-            activations?: "auto" | "bf16";
+            /** Activations */
+            activations?: ("auto" | "bf16") | null;
             /** Chat Template File */
             chat_template_file?: string | null;
             /** Expert Memory */
@@ -4972,7 +4965,7 @@ export interface components {
         SettingsDocument: {
             /**
              * Version
-             * @default 4
+             * @default 5
              */
             version: number;
             global?: components["schemas"]["GlobalSettings"];

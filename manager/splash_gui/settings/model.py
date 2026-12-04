@@ -24,7 +24,7 @@ from pydantic import (
 
 from . import parsers as p
 
-SETTINGS_VERSION = 4
+SETTINGS_VERSION = 5
 
 Theme = Literal["light", "dark", "system"]
 KvFormat = Literal["int8", "bf16"]
@@ -162,7 +162,9 @@ class GlobalServeSettings(_Strict):
     kv_format: KvFormat = "int8"
     state_format: StateFormat = "fp32"
     cached_states: CachedStates = "int8"
-    activations: Activations = "auto"
+    # None leaves the family's own default (Splash 1.7.6: bf16 for Inkling-2 and
+    # Qwen4-35B-A3B, auto for the others); "auto" and "bf16" pass the flag.
+    activations: Activations | None = None
     chat_template_file: str | None = None
     # Requests the engine decodes at once (1.7.1).
     max_concurrent_requests: int = p.DEFAULT_CONCURRENT_REQUESTS
@@ -544,7 +546,7 @@ class ModelServeOverrides(_Sparse):
     kv_format: KvFormat = "int8"
     state_format: StateFormat = "fp32"
     cached_states: CachedStates = "int8"
-    activations: Activations = "auto"
+    activations: Activations | None = None
     chat_template_file: str | None = None
     expert_memory: SizeText = "auto"
     ple_memory: SizeText = "auto"
@@ -561,7 +563,12 @@ class ModelServeOverrides(_Sparse):
         return _drop_nulls(
             data,
             keep=frozenset(
-                {"default_reasoning_effort", "thinking_token_budget", "thinking_end_text"}
+                {
+                    "default_reasoning_effort",
+                    "thinking_token_budget",
+                    "thinking_end_text",
+                    "activations",
+                }
             ),
         )
 

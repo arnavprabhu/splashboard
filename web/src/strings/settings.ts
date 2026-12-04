@@ -19,6 +19,8 @@ export const settingsStrings = {
   "settings.store_memory.ple_off": "Off · the whole table loads",
   "settings.choice.serve.verify_rows.auto": "Auto · faster, MoE output can vary",
   "settings.choice.serve.verify_rows.all": "All rows · reproducible MoE decoding",
+  "settings.choice.serve.activations.auto": "Auto · 8-bit where it is faster",
+  "settings.choice.serve.activations.bf16": "BF16 · every activation exact",
   "settings.duration.toggle": "Set a request timeout",
   "settings.field.serve.max_cache_disk.label": "SSD cache limit",
   "settings.cache_disk.off": "Off",

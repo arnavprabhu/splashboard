@@ -75,7 +75,10 @@ const STORE_OFF_TEXT: Readonly<Record<string, Parameters<typeof t>[0]>> = {
 };
 
 /** Selects whose `null` value means "not set" (shown as the first option). */
-const NULLABLE_SELECT: ReadonlySet<string> = new Set(['serve.default_reasoning_effort']);
+const NULLABLE_SELECT: ReadonlySet<string> = new Set([
+  'serve.default_reasoning_effort',
+  'serve.activations',
+]);
 
 const CONTEXT_TICKS = [4096, 16384, 65536, 262144, 524288, 1000000];
 /** The slider's ends, as log2 of tokens: 4K, and the top step, which writes 1M. */

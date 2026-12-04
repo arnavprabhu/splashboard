@@ -231,7 +231,7 @@ def test_system(client: TestClient) -> None:
 
 def test_get_settings(client: TestClient, paths: Paths) -> None:
     body = client.get("/api/admin/settings").json()
-    assert body["settings"]["version"] == 4
+    assert body["settings"]["version"] == 5
     assert body["settings"]["global"]["server"]["port"] == 8000
     # Sign-in is on by default, and the manager creates the key it needs.
     assert body["settings"]["global"]["security"]["admin_requires_key"] is True

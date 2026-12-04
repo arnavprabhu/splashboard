@@ -448,7 +448,9 @@ FIELDS: tuple[FieldMeta, ...] = (
     _serve(
         "serve.activations",
         "Activations",
-        "Auto rounds activations to 8 bits where M5 and later multiply them twice as "
+        "Model default leaves the family's own: BF16 for Inkling-2 and Qwen4-35B-A3B, "
+        "whose prompts gain little from 8-bit, and Auto for the others. Auto rounds "
+        "activations to 8 bits where M5 and later multiply them twice as "
         "fast—about a quarter less time to a first token on long prompts—and leaves "
         "the rest BF16. BF16 keeps every activation BF16, for evaluations and parity "
         "with earlier versions; answers can differ.",

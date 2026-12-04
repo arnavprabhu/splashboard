@@ -218,6 +218,22 @@ def test_migrate_from_unversioned() -> None:
     assert "offline" not in data["global"]["serve"]
 
 
+def test_v4_activations_become_the_family_default() -> None:
+    """A stored "auto" always passed no flag; Splash 1.7.6 defaults it per family,
+    so it becomes unset. An explicit choice stays."""
+    data, _ = migrate(
+        {
+            "version": 4,
+            "global": {"serve": {"activations": "auto"}},
+            "models": {"a/b": {"serve": {"activations": "auto"}}},
+        }
+    )
+    assert "activations" not in data["global"]["serve"]
+    assert "activations" not in data["models"]["a/b"]["serve"]
+    kept, _ = migrate({"version": 4, "global": {"serve": {"activations": "bf16"}}})
+    assert kept["global"]["serve"]["activations"] == "bf16"
+
+
 def test_unversioned_file_is_rewritten(paths: Paths) -> None:
     paths.settings_file.write_text(json.dumps({"global": {"ui": {"theme": "dark"}}}))
     doc_ = SettingsStore(paths).load()
@@ -535,7 +551,7 @@ def test_v3_moves_the_streamed_store_and_verify_flags_into_settings(paths: Paths
     assert serve.verify_rows == "all"
     assert store.current.global_.engine.extra_flags[0].flag == "--some-new-flag"
     assert len(store.current.global_.engine.extra_flags) == 1
-    assert json.loads(paths.settings_file.read_text())["version"] == SETTINGS_VERSION == 4
+    assert json.loads(paths.settings_file.read_text())["version"] == SETTINGS_VERSION == 5
 
     refused = [
         {"flag": "--sparse-kv-memory", "value": "off"},
