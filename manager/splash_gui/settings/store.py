@@ -155,7 +155,38 @@ def _v3_to_v4(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
-MIGRATIONS: dict[int, Migration] = {0: _v0_to_v1, 1: _v1_to_v2, 2: _v2_to_v3, 3: _v3_to_v4}
+def _v4_to_v5(data: dict[str, Any]) -> dict[str, Any]:
+    """Splash 1.7.6 defaults activations per family, and a stored "auto" always
+    meant "pass no flag". It becomes unset, so the family's default applies; an
+    explicit "auto" or "bf16" is kept."""
+    glob = data.get("global")
+    serve = glob.get("serve") if isinstance(glob, dict) else None
+    changed = False
+    if isinstance(serve, dict) and str(serve.get("activations", "")).strip().lower() == "auto":
+        serve.pop("activations")
+        changed = True
+    models = data.get("models")
+    for entry in models.values() if isinstance(models, dict) else ():
+        override = entry.get("serve") if isinstance(entry, dict) else None
+        if (
+            isinstance(override, dict)
+            and str(override.get("activations", "")).strip().lower() == "auto"
+        ):
+            override.pop("activations")
+            changed = True
+    if changed:
+        log.info("settings.json v5: activations follow the model's family unless set")
+    data["version"] = 5
+    return data
+
+
+MIGRATIONS: dict[int, Migration] = {
+    0: _v0_to_v1,
+    1: _v1_to_v2,
+    2: _v2_to_v3,
+    3: _v3_to_v4,
+    4: _v4_to_v5,
+}
 
 
 class SettingsError(RuntimeError):

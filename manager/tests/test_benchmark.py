@@ -14,6 +14,7 @@ from splash_gui.app import AppConfig, create_app
 from splash_gui.benchmark.service import headline, running_gpu_apps, summarize, truncated
 from splash_gui.paths import Paths
 from splash_gui.secrets import MemoryBackend, SecretStore
+from splash_gui.settings.model import SETTINGS_VERSION
 from splash_gui.usage.db import UsageDB, iso
 
 from .conftest import fake_engine
@@ -52,7 +53,7 @@ def test_a_full_run_is_saved_with_metrics(h: EngineHarness) -> None:
     run = wait_run(h, started.json()["run_id"])
     assert run["state"] == "done", run
     assert run["model"] == MODEL and run["engine_version"] == "1.7.3"
-    assert run["hardware"] and "power" in run and run["settings"]["version"] == 4
+    assert run["hardware"] and "power" in run and run["settings"]["version"] == SETTINGS_VERSION
     scenarios = [(r["scenario"], r["params"]["value"]) for r in run["results"]]
     assert scenarios == [
         ("decode_short", 128),

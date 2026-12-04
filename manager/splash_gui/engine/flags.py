@@ -126,8 +126,9 @@ def serve_flags(
         argv += ["--state-format", serve.state_format]
     if p.parse_cached_states(serve.cached_states) != "int8":
         argv += ["--cached-states", serve.cached_states]
-    if p.parse_activations(serve.activations) != "auto":
-        argv += ["--activations", serve.activations]
+    # None leaves the family's default (1.7.6); "auto" and "bf16" pass the flag.
+    if serve.activations is not None:
+        argv += ["--activations", p.parse_activations(serve.activations)]
     if serve.chat_template_file:
         argv += _opt("--chat-template-file", p.parse_chat_template_file(serve.chat_template_file))
     if p.parse_max_memory(serve.max_memory) is not None:
