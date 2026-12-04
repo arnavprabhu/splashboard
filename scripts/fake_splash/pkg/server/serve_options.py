@@ -24,7 +24,13 @@ from .protocol import MAX_THINKING_END_TOKENS, SAMPLING_FIELDS
 # (QwenTargetDimensions::maximumContextTokens(), as the engine's families
 # command reports it), YaRN's window of the Qwen targets. The engine refuses
 # more than the model's own.
-MAX_YARN_CONTEXT_TOKENS = 1010000
+MAX_YARN_CONTEXT_TOKENS = 1048576
+# --shutdown-timeout (1.7.4) and --cache-history-spacing (1.7.5), as
+# serve_options.py's defaults and bounds.
+DEFAULT_SHUTDOWN_TIMEOUT = 5.0
+MAX_SHUTDOWN_TIMEOUT = 15.0
+DEFAULT_CACHE_HISTORY_SPACING = 8192
+MIN_CACHE_HISTORY_SPACING = 4096
 # The suffixes of a --max-context: K, 1024 tokens, and M, a million.
 _CONTEXT_UNITS = {"K": 1024, "M": 1000000}
 DEFAULT_MAX_REQUEST_BYTES = 128 * 1024 * 1024
@@ -110,7 +116,7 @@ def parse_max_context(value):
         tokens = 0
     if not 1 <= tokens <= MAX_YARN_CONTEXT_TOKENS:
         raise argparse.ArgumentTypeError(
-            "must be 'auto' or a token count up to 1010000, such as 100K or 1M "
+            f"must be 'auto' or a token count up to {MAX_YARN_CONTEXT_TOKENS}, such as 100K or 1M "
             "(K = 1024 tokens, M = 1000000 tokens)"
         )
     return tokens
@@ -251,6 +257,37 @@ def parse_idle_release(value):
             "must be off or a positive duration such as 30m, 2h or 600"
         )
     return seconds
+
+
+def parse_shutdown_timeout(value):
+    """--shutdown-timeout in seconds: 0 (or off) ends running requests at once."""
+    if value.strip().lower() in ("0", "off"):
+        return 0.0
+    seconds = _duration_seconds(value)
+    if seconds is None or seconds > MAX_SHUTDOWN_TIMEOUT:
+        raise argparse.ArgumentTypeError(
+            f"must be off, 0 or a duration of at most {MAX_SHUTDOWN_TIMEOUT:g} "
+            "seconds such as 5 or 10s"
+        )
+    return seconds
+
+
+def parse_cache_history_spacing(value):
+    """A token count with an optional K or M, from 4K up to the context ceiling."""
+    normalized = value.strip().upper()
+    number, multiplier = normalized, 1
+    if normalized[-1:] in _CONTEXT_UNITS:
+        number, multiplier = normalized[:-1], _CONTEXT_UNITS[normalized[-1]]
+    try:
+        tokens = int(number) * multiplier
+    except ValueError:
+        tokens = 0
+    if not MIN_CACHE_HISTORY_SPACING <= tokens <= MAX_YARN_CONTEXT_TOKENS:
+        raise argparse.ArgumentTypeError(
+            f"must be a token count from {MIN_CACHE_HISTORY_SPACING} up to "
+            f"{MAX_YARN_CONTEXT_TOKENS}, such as 8K or 16K (K = 1024 tokens)"
+        )
+    return tokens
 
 
 def idle_release_text(seconds):
@@ -543,7 +580,8 @@ SERVE_OPTIONS = (
             default=None,
             metavar="TOKENS",
             help="context token limit, e.g. 100K or 1M (K = 1024 tokens, M = "
-            "1000000 tokens), up to the model's limit, at most 1010000; past its "
+            "1000000 tokens), up to the model's limit, at most "
+            f"{MAX_YARN_CONTEXT_TOKENS}; past its "
             "native window a model with YaRN turns it on, which is static and "
             "changes answers at every length, so pass more than the native "
             "window only when a request needs it (default: auto, the native "
@@ -558,9 +596,11 @@ SERVE_OPTIONS = (
             type=parse_ple_memory,
             default=None,
             metavar="SIZE",
-            help="RAM row cache of the PLE n-gram table of a Qwen3.8-Flash-Next "
-            "GGUF, e.g. 2G, which streams the rest from the SSD; off loads the "
-            "whole table, tens of GB (default: auto, a cache of at most the "
+            help="RAM row cache of the PLE n-gram table of a model that has one "
+            "(Qwen3.8-Flash-Next, Qwen4-35B-A3B), e.g. 2G, which streams the "
+            "rest from the SSD; off loads the whole table, 28.8 GB of "
+            "Flash-Next's IQ4_NL GGUF, 11.5 GB of Qwen4-35B-A3B's "
+            "(default: auto, a cache of at most the "
             "rows of a 128K-token prompt, less where memory is short)",
         ),
         engine=EngineArgument("--ple-memory"),
@@ -592,12 +632,27 @@ SERVE_OPTIONS = (
             type=parse_sparse_kv_memory,
             default=None,
             metavar="SIZE",
-            help="RAM cache of the KV blocks a block-sparse model such as "
-            "Qwen3.8-Flash-Next reads of requests whose KV is on the SSD, e.g. "
+            help="RAM cache of the KV blocks a block-sparse model (Qwen3.8-"
+            "Flash-Next, Qwen4-35B-A3B) reads of requests whose KV is on the SSD, e.g. "
             "1200M; never below its floor (default: auto, its floor)",
         ),
         engine=EngineArgument("--sparse-kv-memory"),
         needs="sparse_kv",
+    ),
+    ServeOption(
+        "--weights",
+        "memory",
+        dict(
+            choices=("original", "auto"),
+            default="original",
+            help="how a model's weights load (default: original): original loads "
+            "every weight as the model's files store it; auto loads the BF16 "
+            "and F16 projections, experts and output head in the form the "
+            "engine picks, Q8_0 at about half their memory and of the bytes "
+            "a token reads, as Splash 1.7.3 loaded a checkpoint's; experts "
+            "MXFP8 holds exactly load as MXFP8 under either",
+        ),
+        engine=EngineArgument("--weights"),
     ),
     ServeOption(
         "--kv-format",
@@ -672,11 +727,25 @@ SERVE_OPTIONS = (
             type=parse_max_cache_disk_writes,
             default=0,
             metavar="SIZE",
-            help="the most the SSD cache writes a day, e.g. 200G; the state a "
-            "conversation resumes from and KV pages pass it (default: 0, no "
+            help="the most the SSD cache writes a day, e.g. 200G; once it is "
+            "spent the cache keeps to memory until it refills (default: 0, no "
             "limit)",
         ),
         engine=EngineArgument("--max-cache-disk-writes"),
+    ),
+    ServeOption(
+        "--cache-history-spacing",
+        "cache",
+        dict(
+            type=parse_cache_history_spacing,
+            default=DEFAULT_CACHE_HISTORY_SPACING,
+            metavar="TOKENS",
+            help="how far apart the SSD cache writes the points of a "
+            "conversation's earlier turns once it goes on, from 4K: a turn "
+            "regenerated or edited there recomputes from the nearest one, so a "
+            "smaller spacing recomputes less and writes more (default: 8K)",
+        ),
+        engine=EngineArgument("--cache-history-spacing"),
     ),
     ServeOption(
         "--persistent-cache",
@@ -849,6 +918,20 @@ SERVE_OPTIONS = (
         ),
     ),
     ServeOption(
+        "--shutdown-timeout",
+        "requests",
+        dict(
+            type=parse_shutdown_timeout,
+            default=DEFAULT_SHUTDOWN_TIMEOUT,
+            metavar="DURATION",
+            help="on a stop (SIGTERM or Ctrl+C), the time requests already "
+            "running get to finish while new and waiting ones get 503; a second "
+            "signal stops at once: seconds, or with an s suffix, at most "
+            f"{MAX_SHUTDOWN_TIMEOUT:g}; 0 or off ends them at once (default: "
+            f"{DEFAULT_SHUTDOWN_TIMEOUT:g})",
+        ),
+    ),
+    ServeOption(
         "--queue-size",
         "requests",
         dict(
@@ -917,13 +1000,14 @@ SERVE_OPTIONS = (
         "requests",
         dict(
             choices=("auto", "bf16"),
-            default="auto",
             help="auto rounds activations to 8 bits where the GPU multiplies "
             "them twice as fast (M5 and later) and leaves the others bf16: "
             "long prompts through MLX 4- and 5-bit weights (about a quarter "
             "less time to the first token) and Q8_0 ones, rotated PQ2_0 decode "
             "and attention over the INT8 KV cache; bf16 keeps every activation "
-            "bf16, for evaluations and bf16 parity (default: auto)",
+            "bf16, for evaluations and bf16 parity (default: the model's: bf16 "
+            "for Inkling-2, whose prompts gain little from auto, and auto for "
+            "every other model)",
         ),
         engine=EngineArgument("--activations"),
     ),

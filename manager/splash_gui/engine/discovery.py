@@ -38,8 +38,11 @@ ENTRY_POINT_MARKER = "from splash_gui.cli import"
 # MoE of 128 experts), `--activations`, `--cached-states`, `--max-concurrent-requests`,
 # `--reasoning-effort`, `--chat-template-file`, `--recalibrate-ane` and a UNIX socket
 # `--host`, the SSD cache's hourly and daily write totals and its read breakdown,
-# and give `--verify-rows` every family. Their installer's `select_vision` takes the
-# family, which the model checks reach through `inspect_target`.
+# and give `--verify-rows` every family. 1.7.4 to 1.7.6 add `--weights`,
+# `--draft-revision`, `--shutdown-timeout`, `--cache-history-spacing` and
+# Qwen4-35B-A3B (a Qwen4-architecture MoE serving a native 1,048,576-token window).
+# Their installer's `select_vision` takes the family, which the model checks reach
+# through `inspect_target`.
 SUPPORTED_MIN = (1, 7, 3)
 SUPPORTED_BELOW = (1, 8, 0)
 SUPPORTED_RANGE = ">=1.7.3 <1.8.0"

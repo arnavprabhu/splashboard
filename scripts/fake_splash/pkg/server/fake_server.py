@@ -2045,9 +2045,12 @@ def settings_from_args(args) -> ServeSettings:
         verify_rows=args.verify_rows,
         reasoning_effort=args.reasoning_effort,
         cached_states=args.cached_states,
-        activations=args.activations,
+        activations=args.activations or "auto",
         max_concurrent_requests=args.max_concurrent_requests,
         chat_template_file=args.chat_template_file,
+        weights=args.weights,
+        cache_history_spacing=args.cache_history_spacing,
+        shutdown_timeout=args.shutdown_timeout,
     )
 
 

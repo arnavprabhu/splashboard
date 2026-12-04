@@ -23,6 +23,9 @@ export const SPLASH_MESSAGES = {
   imagePixels: (min: number, max: number) => `must be between ${min} and ${max} pixels`,
   requestTimeout: 'must be a positive duration such as 30m, 2h or 3600',
   idleRelease: 'must be off or a positive duration such as 30m, 2h or 600',
+  shutdownTimeout: 'must be off, 0 or a duration of at most 15 seconds such as 5 or 10s',
+  cacheHistorySpacing:
+    'must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)',
   queueSize: 'must be a positive number of requests such as 32',
   alias: 'model alias must be a non-empty name without whitespace or URL delimiters',
   originWildcard: (v: string) =>
@@ -141,6 +144,19 @@ export function fieldError(rule: FieldRule, value: unknown): string | null {
     case 'serve.idle_release':
       // Blank is not a default here: the manager stores a string and refuses null.
       return idleReleaseError(s);
+    case 'serve.shutdown_timeout': {
+      const v = s.trim().toLowerCase();
+      if (v === 'off' || v === '0') return null;
+      const seconds = durationSeconds(v);
+      return seconds !== null && seconds <= 15 ? null : SPLASH_MESSAGES.shutdownTimeout;
+    }
+    case 'serve.cache_history_spacing': {
+      const text = s.trim().toUpperCase();
+      const unit = text.slice(-1) === 'K' ? 1024 : text.slice(-1) === 'M' ? 1000000 : 1;
+      const digits = unit === 1 ? text : text.slice(0, -1);
+      const tokens = /^\d+$/.test(digits) ? Number(digits) * unit : 0;
+      return tokens >= 4096 && tokens <= 1048576 ? null : SPLASH_MESSAGES.cacheHistorySpacing;
+    }
     case 'serve.queue_size':
       return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? null : SPLASH_MESSAGES.queueSize;
     case 'serve.served_model_names':

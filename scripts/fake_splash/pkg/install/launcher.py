@@ -204,6 +204,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "automatically selected one (a local directory with --model-dir)",
     )
     model.add_argument(
+        "--draft-revision",
+        metavar="REVISION",
+        help="draft repository branch, tag or commit (default: its default branch)",
+    )
+    model.add_argument(
         "--language-only",
         action="store_true",
         help="skip vision preparation and loading; image and PDF input is refused",
@@ -323,7 +328,11 @@ def _ensure_installed(selection: model_artifacts.Selection) -> None:
         selection.model,
         "prepare",
     ]
-    for flag, value in (("--revision", selection.revision), ("--draft-model", selection.draft_model)):
+    for flag, value in (
+        ("--revision", selection.revision),
+        ("--draft-model", selection.draft_model),
+        ("--draft-revision", selection.draft_revision),
+    ):
         if value is not None:
             command[-1:-1] = [flag, value]
     if selection.language_only:
@@ -396,6 +405,7 @@ def serve(args: argparse.Namespace, argv: list[str]) -> int:
                 revision=args.revision,
                 language_only=args.language_only,
                 draft_model=args.draft_model,
+                draft_revision=args.draft_revision,
             )
             _ensure_installed(selection)
         from server import fake_server

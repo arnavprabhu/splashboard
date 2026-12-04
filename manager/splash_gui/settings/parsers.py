@@ -37,6 +37,14 @@ STATE_FORMATS: tuple[str, ...] = ("fp32", "bf16")
 # --cached-states and --activations (serve_options.py, 1.7.0 and 1.7.1).
 CACHED_STATES: tuple[str, ...] = ("int8", "exact")
 ACTIVATIONS: tuple[str, ...] = ("auto", "bf16")
+# --weights (serve_options.py, 1.7.4): original, or auto's Q8_0 16-bit projections.
+WEIGHTS: tuple[str, ...] = ("original", "auto")
+# --shutdown-timeout (1.7.4) and --cache-history-spacing (1.7.5), with their
+# serve_options.py defaults and bounds.
+DEFAULT_SHUTDOWN_TIMEOUT = 5.0
+MAX_SHUTDOWN_TIMEOUT = 15.0
+DEFAULT_CACHE_HISTORY_SPACING = 8192
+MIN_CACHE_HISTORY_SPACING = 4096
 # The requests the engine decodes at once: four unless --max-concurrent-requests
 # says otherwise, eight at most (serve_options.py DEFAULT/MAX_CONCURRENT_REQUESTS).
 DEFAULT_CONCURRENT_REQUESTS = 4
@@ -326,6 +334,40 @@ def parse_activations(value: str) -> str:
     if value not in ACTIVATIONS:
         raise ValueError(f"invalid choice: {value!r} (choose from 'auto', 'bf16')")
     return value
+
+
+def parse_weights(value: str) -> str:
+    # argparse choices=("original", "auto")
+    if value not in WEIGHTS:
+        raise ValueError(f"invalid choice: {value!r} (choose from 'original', 'auto')")
+    return value
+
+
+def parse_shutdown_timeout(value: str) -> float:
+    """--shutdown-timeout in seconds: 0 or off ends running requests at once."""
+    if value.strip().lower() in ("0", "off"):
+        return 0.0
+    seconds = _duration_seconds(value)
+    if seconds is None or seconds > MAX_SHUTDOWN_TIMEOUT:
+        raise ValueError("must be off, 0 or a duration of at most 15 seconds such as 5 or 10s")
+    return seconds
+
+
+def parse_cache_history_spacing(value: str) -> int:
+    """--cache-history-spacing: a token count with an optional K or M, from 4K."""
+    normalized = value.strip().upper()
+    number, multiplier = normalized, 1
+    if normalized[-1:] in _CONTEXT_UNITS:
+        number, multiplier = normalized[:-1], _CONTEXT_UNITS[normalized[-1]]
+    try:
+        tokens = int(number) * multiplier
+    except ValueError:
+        tokens = 0
+    if not MIN_CACHE_HISTORY_SPACING <= tokens <= MAX_YARN_CONTEXT_TOKENS:
+        raise ValueError(
+            "must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)"
+        )
+    return tokens
 
 
 def parse_concurrent_requests(value: str) -> int:

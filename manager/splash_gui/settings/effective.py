@@ -140,6 +140,7 @@ class EffectiveServe:
     model: str
     revision: str | None
     draft_model: str | None
+    draft_revision: str | None
     language_only: bool
     offline: bool
     served_model_names: tuple[str, ...]
@@ -159,7 +160,10 @@ class EffectiveServe:
     disable_ane: bool = False
     allow_idle_sleep: bool = False
     state_format: str = "fp32"
+    weights: str = "original"
     max_cache_disk_writes: str = "0"
+    cache_history_spacing: str = "8K"
+    shutdown_timeout: str = "5"
     thinking_token_budget: int | None = None
     thinking_end_text: str | None = None
     expert_memory: str = "auto"
@@ -183,6 +187,7 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         model=model_id,
         revision=v("serve.revision"),
         draft_model=v("serve.draft_model"),
+        draft_revision=v("serve.draft_revision"),
         language_only=bool(v("serve.language_only")),
         offline=bool(doc.global_.hf.offline),
         served_model_names=tuple(v("serve.served_model_names")),
@@ -202,7 +207,10 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         disable_ane=bool(v("serve.disable_ane")),
         allow_idle_sleep=bool(v("serve.allow_idle_sleep")),
         state_format=str(v("serve.state_format")),
+        weights=str(v("serve.weights")),
         max_cache_disk_writes=str(v("serve.max_cache_disk_writes")),
+        cache_history_spacing=str(v("serve.cache_history_spacing")),
+        shutdown_timeout=str(v("serve.shutdown_timeout")),
         thinking_token_budget=v("serve.thinking_token_budget"),
         thinking_end_text=v("serve.thinking_end_text"),
         expert_memory=str(v("serve.expert_memory")),

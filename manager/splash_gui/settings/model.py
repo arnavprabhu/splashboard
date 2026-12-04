@@ -31,6 +31,7 @@ KvFormat = Literal["int8", "bf16"]
 StateFormat = Literal["fp32", "bf16"]
 CachedStates = Literal["int8", "exact"]
 Activations = Literal["auto", "bf16"]
+Weights = Literal["original", "auto"]
 VerifyRows = Literal["auto", "all"]
 ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 Priority = Literal["foreground", "normal", "background"]
@@ -166,6 +167,8 @@ class GlobalServeSettings(_Strict):
     chat_template_file: str | None = None
     # Requests the engine decodes at once (1.7.1).
     max_concurrent_requests: int = p.DEFAULT_CONCURRENT_REQUESTS
+    # --weights (1.7.4): original, or auto's Q8_0 16-bit projections and head.
+    weights: Weights = "original"
     # --reasoning-effort: every request's effort whatever it asks; null leaves each
     # request's own (and the per-model --default-reasoning-effort).
     reasoning_effort: ReasoningEffort | None = None
@@ -177,11 +180,17 @@ class GlobalServeSettings(_Strict):
     max_cache_disk: SizeText = "auto"
     # --max-cache-disk-writes: a daily write budget; "0" is Splash's default, no limit.
     max_cache_disk_writes: SizeText = "0"
+    # --cache-history-spacing: how far apart the SSD cache writes a conversation's
+    # earlier turns, as typed ("8K", "16384"); Splash's default 8,192 tokens.
+    cache_history_spacing: SizeText = "8K"
     persistent_cache: bool = False
     decode_share: float = p.DEFAULT_DECODE_SHARE
     max_request_size: SizeText = "128M"
     max_image_pixels: int = p.MAX_IMAGE_PIXELS
     request_timeout: float | None = None
+    # --shutdown-timeout: seconds a stop lets running requests finish ("10s", "0",
+    # "off"); Splash's default 5.
+    shutdown_timeout: SizeText = "5"
     queue_size: int = p.DEFAULT_QUEUE_SIZE
     default_reasoning_effort: ReasoningEffort | None = None
     # None = no cap / `</think>` alone, Splash's defaults.
@@ -264,6 +273,18 @@ class GlobalServeSettings(_Strict):
     @classmethod
     def _request_timeout(cls, value: float | None) -> float | None:
         return None if value is None else p.parse_request_timeout(repr(float(value)))
+
+    @field_validator("cache_history_spacing")
+    @classmethod
+    def _cache_history_spacing(cls, value: str) -> str:
+        p.parse_cache_history_spacing(value)
+        return value.strip()
+
+    @field_validator("shutdown_timeout")
+    @classmethod
+    def _shutdown_timeout(cls, value: str) -> str:
+        p.parse_shutdown_timeout(value)
+        return value.strip()
 
     @field_validator("queue_size")
     @classmethod
@@ -535,6 +556,7 @@ class ModelServeOverrides(_Sparse):
 
     revision: str | None = None
     draft_model: str | None = None
+    draft_revision: str | None = None
     language_only: bool = False
     served_model_names: list[str] = Field(default_factory=list)
     announce_served_name: bool = False
@@ -568,6 +590,13 @@ class ModelServeOverrides(_Sparse):
     @field_validator("revision")
     @classmethod
     def _revision(cls, value: str | None) -> str | None:
+        if value is not None and (not value or any(c.isspace() for c in value)):
+            raise ValueError("must be a branch, tag or commit without spaces")
+        return value
+
+    @field_validator("draft_revision")
+    @classmethod
+    def _draft_revision(cls, value: str | None) -> str | None:
         if value is not None and (not value or any(c.isspace() for c in value)):
             raise ValueError("must be a branch, tag or commit without spaces")
         return value
