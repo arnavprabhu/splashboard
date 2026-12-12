@@ -1,0 +1,13 @@
+<!--
+  Release notes for 0.10.1 (TEMPLATE.html says how these are used).
+-->
+<h2>Splashboard 0.10.1</h2>
+<p>Every change in this release comes from <a href="https://github.com/tiagoflino">Tiago Fortunato Lino (@tiagoflino)</a>. Thank you, Tiago!</p>
+<ul>
+  <li>The setup wizard recommends Qwen4-35B-A3B for chat from 24 GB Macs up, as Splash's own app does: the MLX 4-bit from 48 GB, and UD-Q4_K_M below that (it streams its experts and PLE table from the SSD on a 24 GB Mac). For speed it is the first pick from 48 GB, and for coding and smaller Macs it is offered next to the usual picks. (<a href="https://github.com/arnavprabhu/splashboard/pull/2">#2</a>)</li>
+  <li>Qwen4-35B-A3B's memory estimate now uses the engine's own figures for its state, its streamed experts, its PLE table and its draft, so "fits" and "streams" are closer to what Splash decides. (<a href="https://github.com/arnavprabhu/splashboard/pull/2">#2</a>)</li>
+  <li>Settings checks <b>Stop grace</b> (off, or up to 15 seconds) and <b>Earlier turns</b> (4K to 1,048,576 tokens) as you type, in Splash's own words, instead of only when you save. (<a href="https://github.com/arnavprabhu/splashboard/pull/3">#3</a>)</li>
+  <li>Settings no longer falls back to an outdated settings version when the manager's reply lacks one; the manager would have refused that version on save. (<a href="https://github.com/arnavprabhu/splashboard/pull/4">#4</a>)</li>
+</ul>
+<p>Engine: <a href="https://github.com/incoai/splash">Splash</a> by inco.ai, 1.8.0 or newer (Homebrew <code>incoai/tap/splash</code>). Splashboard is not an inco.ai product.</p>
+<p>Splashboard is not notarized. On a first install, open it once from System Settings → Privacy &amp; Security → Open Anyway.</p>
