@@ -53,7 +53,7 @@ def test_qwen4_is_a_family_with_a_million_token_window() -> None:
     assert cat.FAMILY_MAX_CONTEXT["Flint"] == 262_144
     assert cat.DRAFT_REPOS["Qwen4-35B-A3B"] == "incoai/Qwen4-35B-A3B-DFlash2"
     assert cat.KV_GEOMETRY["Qwen4-35B-A3B"] == (10, 2, 256)
-    assert cat.PLE_BYTES["Qwen4-35B-A3B"] == 11_500_000_000
+    assert cat.PLE_BYTES["Qwen4-35B-A3B"] == 11_520_258_240
     seeded = {repo for family, repo, *_ in cat.SEED if family == "Qwen4-35B-A3B"}
     assert {"unsloth/Qwen4-35B-A3B-GGUF", QWEN4_MLX} <= seeded
     assert any(repo == "prism-ml/Ternary-Bonsai-2.5-27B-GGUF" for _, repo, *_ in cat.SEED)

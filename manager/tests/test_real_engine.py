@@ -27,6 +27,8 @@ from typing import Any
 
 import pytest
 
+from splash_gui import schemas
+
 from .conftest import HAVE_SPLASH, SPLASH_PKG, SPLASH_PYTHON
 
 # `make test` collects these but they all skip; `make test-real` runs them.
@@ -184,6 +186,27 @@ def test_the_bundle_carries_the_modules_the_helper_imports() -> None:
         assert (SPLASH_PKG / module).is_file(), module
     for module in ("server/serve_options.py", "server/server.py"):
         assert (SPLASH_PKG / module).is_file(), module
+
+
+@needs_engine
+def test_our_family_list_is_the_engines() -> None:
+    """A release's new family must reach `schemas.FAMILIES`; the catalog cannot name
+    one this list lacks, and the inventory reads an unknown family as null."""
+    script = (
+        "import json, sys; "
+        f"sys.path.insert(0, {str(SPLASH_PKG)!r}); "
+        "from install import families; "
+        "print(json.dumps([family.name for family in families.FAMILIES]))"
+    )
+    result = subprocess.run(
+        [str(SPLASH_PYTHON), "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert set(json.loads(result.stdout)) == set(schemas.FAMILIES)
 
 
 # --- compatibility screening against live repositories ---------------------------

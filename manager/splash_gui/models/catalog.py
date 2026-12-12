@@ -36,8 +36,8 @@ FAMILY_DRAFT_BYTES: dict[str, int] = {
     "Flint": 805_137_472,
     # incoai/Inkling-2-Mini-DFlash2's model.safetensors, 0.99 GB (Hub, 2026-11-25).
     "Inkling-2-Mini": 990_000_000,
-    # incoai/Qwen4-35B-A3B-DFlash2, 0.79 GB (Splash 1.8.0 release notes).
-    "Qwen4-35B-A3B": 790_000_000,
+    # incoai/Qwen4-35B-A3B-DFlash2's model.safetensors, 0.79 GB (Hub, 2026-12-12).
+    "Qwen4-35B-A3B": 790_326_328,
 }
 # Families whose models have no vision tower: they serve text only, whatever
 # their repository holds (splash/install/families.py `vision`, 1.4.1).
@@ -538,9 +538,11 @@ STATE_STAGING_BYTES: dict[str, int] = {
     # Its loop's auxiliary state: short convolutions of 4 taps on the keys, values and
     # every mixer's output, 1,916,928 bytes (Inkling2Loop.hpp `stateBytes`).
     "Inkling-2-Mini": 1_916_928,
-    # Qwen3.6-35B-A3B's GDN layers with Flash-Next's PLE and indexer history on top;
-    # an estimate until the engine reports it.
-    "Qwen4-35B-A3B": 68 * 1024**2,
+    # Qwen3.6-35B-A3B's GDN state (same 30 GDN layers of 16 key and 32 value heads of
+    # 128), plus its PLE convolution's history (9 streams of 8,192 values in bf16,
+    # 147,456 bytes) and its indexer's pending keys (10 layers × 3 × 128 × 2, 7,680)
+    # (QwenHybridLayout.hpp `gdnStateLayout`, `pleHistoryBytes`, `indexerPendingBytes`).
+    "Qwen4-35B-A3B": 64 * 1024**2 + 155_136,
 }
 
 
@@ -589,17 +591,18 @@ STREAMED_EXPERTS: dict[str, tuple[float, int]] = {
     # 128 experts of 3 × 2304 × 1152 in each of 24 weight layers, about 24.5B of its
     # roughly 25B (Inkling2Loop.hpp `experts`, `expertIntermediateSize`, `hiddenSize`).
     "Inkling-2-Mini": (0.96, 24),
-    # Qwen3.6-35B-A3B's experts: 256 of 3 × 2048 × 512 in each of 40 layers
-    # (Qwen4Exp.hpp kQwen4_35BLayout).
-    "Qwen4-35B-A3B": (0.9, 40),
+    # 19,233 MiB of UD-Q4_K_M's 22,569 MiB outside the PLE table, over 40 layers
+    # (splash/docs/validate.md, measured 2026-12-03).
+    "Qwen4-35B-A3B": (19_233 / 22_569, 40),
 }
 # The PLE n-gram table: Flash-Next's 320M rows of 160 values, 28.8 GB in IQ4_NL
 # (DEVELOPMENT.md), the second file of each ISTA-DASLab variant; Qwen4-35B-A3B's 160M
-# rows, 11.5 GB in IQ4_NL (Splash 1.7.6 notes). Without a header to read, a variant's
-# table is taken as that, or a share of its bytes when it is smaller.
+# rows, 11.5 GB in IQ4_NL (Splash 1.7.6 notes; splash/docs/validate.md gives 10,986
+# MiB). Without a header to read, a variant's table is taken as that, or a share of
+# its bytes when it is smaller.
 PLE_BYTES: dict[str, int] = {
     "Qwen3.8-Flash-Next": 28_800_000_000,
-    "Qwen4-35B-A3B": 11_500_000_000,
+    "Qwen4-35B-A3B": 11_520_258_240,
 }
 PLE_SHARE = 0.45
 PLE_CACHE_MAX = 512 * 1024**2
