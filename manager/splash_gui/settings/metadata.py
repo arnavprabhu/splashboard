@@ -554,6 +554,20 @@ FIELDS: tuple[FieldMeta, ...] = (
         min=0,
     ),
     _serve(
+        "serve.gpu_share",
+        "GPU share",
+        "The share of time the engine keeps the GPU at work, 50 to 100. Below 100 "
+        "each command owes a pause, so the GPU draws less power and the fans may "
+        "slow down while answers come that much slower. 100 = no pauses.",
+        "performance",
+        "number",
+        "--gpu-share",
+        scope="GM",
+        min=50,
+        max=100,
+        advanced=True,
+    ),
+    _serve(
         "serve.disable_ane",
         "GPU-only prefill",
         "Prefill on the GPU alone. By default a dense model's (27B) long prompts also use "
@@ -708,6 +722,18 @@ FIELDS: tuple[FieldMeta, ...] = (
         "performance",
         "text",
         "--loop-adapter",
+        scope="M",
+        advanced=True,
+    ),
+    _serve(
+        "serve.lora",
+        "LoRA adapter",
+        "A local PEFT LoRA adapter's directory (adapter_config.json and its "
+        "adapter_model.safetensors) applied to this model at runtime without "
+        "changing its weights. Empty = none.",
+        "performance",
+        "path",
+        "--lora",
         scope="M",
         advanced=True,
     ),

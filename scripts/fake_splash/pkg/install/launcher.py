@@ -191,6 +191,14 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         metavar="FILE",
         help="local GGUF vision projector (requires --model-dir)",
     )
+    # 1.8.1: a local PEFT LoRA adapter, applied at runtime.
+    model.add_argument(
+        "--lora",
+        type=_local_path,
+        metavar="DIR",
+        help="local PEFT LoRA adapter directory for a Hub or local model, "
+        "applied at runtime without changing its weights",
+    )
     model.add_argument(
         "--revision",
         metavar="REVISION",

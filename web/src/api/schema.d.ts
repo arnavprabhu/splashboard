@@ -3528,6 +3528,11 @@ export interface components {
              */
             decode_share: number;
             /**
+             * Gpu Share
+             * @default 100
+             */
+            gpu_share: number;
+            /**
              * Max Request Size
              * @default 128M
              */
@@ -4465,6 +4470,8 @@ export interface components {
             draft_revision?: string | null;
             /** Loop Adapter */
             loop_adapter?: string | null;
+            /** Lora */
+            lora?: string | null;
             /** Chat Template File */
             chat_template_file?: string | null;
             /** Expert Memory */
@@ -4482,6 +4489,8 @@ export interface components {
             max_context?: string;
             /** Decode Share */
             decode_share?: number;
+            /** Gpu Share */
+            gpu_share?: number;
             /** Max Image Pixels */
             max_image_pixels?: number;
             /** Disable Ane */
@@ -5007,7 +5016,7 @@ export interface components {
         SettingsDocument: {
             /**
              * Version
-             * @default 5
+             * @default 6
              */
             version: number;
             global?: components["schemas"]["GlobalSettings"];

@@ -38,6 +38,12 @@ VERIFY_ROWS: tuple[str, ...] = ("auto", "all")
 DEFAULT_MAX_REQUEST_BYTES = 128 * 1024 * 1024
 DEFAULT_QUEUE_SIZE = 32
 DEFAULT_DECODE_SHARE = 0.5  # the engine's default when --decode-share is absent
+# --gpu-share (1.8.0): the share of time the engine keeps the GPU at work, a whole
+# percent 50 to 100; 100 (the default) owes no pause. protocol.py LEAST_GPU_SHARE_PERCENT.
+DEFAULT_GPU_SHARE = 100
+LEAST_GPU_SHARE_PERCENT = 50
+# assembly.py LORA_FILES: a PEFT LoRA adapter's directory holds both.
+LORA_FILES = ("adapter_config.json", "adapter_model.safetensors")
 # --idle-release's default, "10m" (serve_options.py help; 1.2.1 release notes).
 DEFAULT_IDLE_RELEASE = "10m"
 DEFAULT_IDLE_RELEASE_S = 600.0
@@ -295,6 +301,17 @@ def parse_decode_share(value: str) -> float:
     return share
 
 
+def parse_gpu_share(value: str) -> int:
+    # serve_options.py parse_gpu_share (1.8.0): a whole percent, 50 to 100.
+    try:
+        percent = int(value)
+    except ValueError:
+        percent = 0
+    if not LEAST_GPU_SHARE_PERCENT <= percent <= 100:
+        raise ValueError(f"must be a whole percent from {LEAST_GPU_SHARE_PERCENT} to 100")
+    return percent
+
+
 def parse_max_image_pixels(value: str) -> int:
     try:
         pixels = int(value)
@@ -431,6 +448,14 @@ def parse_chat_template_file(value: str) -> str:
     if not value.strip():
         raise ValueError("must name a Jinja chat template file")
     return value.strip()
+
+
+def parse_lora(value: str) -> str:
+    """--lora (1.8.1): a local PEFT LoRA adapter's directory. launcher.py
+    _local_path: absolute, its parent resolved, the folder's own name kept; the
+    engine checks the adapter's files as it loads them."""
+    path = Path(value).expanduser().absolute()
+    return str(path.parent.resolve() / path.name)
 
 
 def parse_api_key(value: str) -> str:

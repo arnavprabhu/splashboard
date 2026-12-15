@@ -161,6 +161,10 @@ CASES: dict[str, tuple[str, list[str]]] = {
             "x",
         ],
     ),
+    "parse_gpu_share": (
+        "serve_options.parse_gpu_share",
+        ["50", "100", "75", "49", "101", "0", "-1", "75.5", "abc", "", " 75 "],
+    ),
     "parse_max_image_pixels": (
         "serve_options.parse_max_image_pixels",
         [
@@ -393,6 +397,23 @@ def _ours(name: str, value: str) -> list[Any]:
         ),
         ("parse_queue_size", "0", ["err", "must be a positive number of requests such as 32"]),
         ("parse_decode_share", "0", ["ok", 0.0]),
+        ("parse_gpu_share", "50", ["ok", 50]),
+        ("parse_gpu_share", "100", ["ok", 100]),
+        (
+            "parse_gpu_share",
+            "49",
+            ["err", "must be a whole percent from 50 to 100"],
+        ),
+        (
+            "parse_gpu_share",
+            "101",
+            ["err", "must be a whole percent from 50 to 100"],
+        ),
+        (
+            "parse_gpu_share",
+            "75.5",
+            ["err", "must be a whole percent from 50 to 100"],
+        ),
         ("parse_max_image_pixels", "65535", ["err", "must be between 65536 and 4194304 pixels"]),
         (
             "parse_served_model_name",

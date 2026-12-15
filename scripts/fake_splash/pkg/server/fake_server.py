@@ -2031,6 +2031,7 @@ def settings_from_args(args) -> ServeSettings:
         announce_served_name=args.announce_served_name,
         default_reasoning_effort=args.default_reasoning_effort,
         decode_share=args.decode_share,
+        gpu_share=args.gpu_share,
         max_image_pixels=args.max_image_pixels,
         idle_release=args.idle_release,
         disable_ane=args.disable_ane,
