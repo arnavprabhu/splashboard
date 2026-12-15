@@ -106,6 +106,8 @@ def test_the_new_defaults_pass_no_flag(paths) -> None:
         "--activations",
         "--loop-adapter",
         "--draft-revision",
+        "--gpu-share",
+        "--lora",
     ):
         assert flag not in spec.argv, flag
 
@@ -119,6 +121,7 @@ def test_the_new_defaults_pass_no_flag(paths) -> None:
         ({"shutdown_timeout": "10s"}, "--shutdown-timeout", "10s"),
         ({"activations": "auto"}, "--activations", "auto"),
         ({"activations": "bf16"}, "--activations", "bf16"),
+        ({"gpu_share": 75}, "--gpu-share", "75"),
     ],
 )
 def test_a_global_setting_becomes_its_flag(
@@ -150,6 +153,16 @@ def test_per_model_options_reach_the_engine(paths) -> None:
         == "sliderforthewin/Looped-Qwen4-35B-A3B:mlx/default_t2"
     )
     assert argv[argv.index("--kv-format") + 1] == "nvfp4"
+
+
+def test_lora_reaches_the_engine_as_an_absolute_path(paths, tmp_path) -> None:
+    """--lora (1.8.1) goes on argv as _local_path spells it: absolute, its parent
+    resolved, the folder's own name kept."""
+    adapter = tmp_path / "my-adapter"
+    adapter.mkdir()
+    spec = launch(paths, model_serve={"lora": str(adapter)})
+    argv = list(spec.argv)
+    assert argv[argv.index("--lora") + 1] == str(adapter.parent.resolve() / adapter.name)
 
 
 def test_nvfp4_is_a_model_setting_only() -> None:
@@ -231,7 +244,8 @@ def test_v5_lets_each_model_take_its_own_activations() -> None:
             "models": {MLX: {"serve": {"activations": "auto"}}},
         }
     )
-    assert data["version"] == SETTINGS_VERSION == 5
+    # v6 adopted --gpu-share and --lora; the v5 activations move is unchanged.
+    assert data["version"] == SETTINGS_VERSION == 6
     serve = data["global"]["serve"]
     assert serve["activations"] == "default"
     assert serve["weights"] == "auto" and serve["strict_thinking"] is True

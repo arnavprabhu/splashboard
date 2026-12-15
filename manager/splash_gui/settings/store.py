@@ -90,6 +90,9 @@ _ADOPTED_FLAGS: dict[str, tuple[str, Callable[[str], Any]]] = {
     "--shutdown-timeout": ("shutdown_timeout", p.parse_shutdown_timeout),
     "--ple-file-cache": ("ple_file_cache", lambda value: _on_off(value)),
     "--strict-thinking": ("strict_thinking", lambda value: True),
+    # Splash 1.8.0's --gpu-share and 1.8.1's --lora (settings v6).
+    "--gpu-share": ("gpu_share", p.parse_gpu_share),
+    "--lora": ("lora", p.parse_lora),
 }
 # The adopted flags that take no value.
 _SWITCHES = frozenset({"--strict-thinking"})
@@ -129,7 +132,12 @@ def _adopt_extra_flags(glob: dict[str, Any], version: int) -> None:
         except (ValueError, TypeError):
             kept.append(extra)
             continue
-        typed = key in ("thinking_token_budget", "ple_file_cache", "strict_thinking")
+        typed = key in (
+            "thinking_token_budget",
+            "ple_file_cache",
+            "strict_thinking",
+            "gpu_share",
+        )
         serve[key] = parsed if typed else value
         log.info(
             "settings.json v%d: %s moved from engine.extra_flags to serve.%s", version, name, key
@@ -188,12 +196,24 @@ def _v4_to_v5(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _v5_to_v6(data: dict[str, Any]) -> dict[str, Any]:
+    """Splash 1.8.0's --gpu-share and 1.8.1's --lora have settings of their own. A
+    Splashboard that ran them as untested could pass them only in
+    `engine.extra_flags`; they move into those settings."""
+    glob = data.get("global")
+    if isinstance(glob, dict):
+        _adopt_extra_flags(glob, 6)
+    data["version"] = 6
+    return data
+
+
 MIGRATIONS: dict[int, Migration] = {
     0: _v0_to_v1,
     1: _v1_to_v2,
     2: _v2_to_v3,
     3: _v3_to_v4,
     4: _v4_to_v5,
+    5: _v5_to_v6,
 }
 
 

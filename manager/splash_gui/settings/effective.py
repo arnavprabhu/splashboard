@@ -153,6 +153,7 @@ class EffectiveServe:
     persistent_cache: bool
     max_context: str
     decode_share: float
+    gpu_share: int
     max_request_size: str
     max_image_pixels: int
     request_timeout: float | None
@@ -180,6 +181,7 @@ class EffectiveServe:
     shutdown_timeout: str = "5"
     draft_revision: str | None = None
     loop_adapter: str | None = None
+    lora: str | None = None
 
 
 def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
@@ -203,6 +205,7 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         persistent_cache=bool(v("serve.persistent_cache")),
         max_context=v("serve.max_context"),
         decode_share=float(v("serve.decode_share")),
+        gpu_share=int(v("serve.gpu_share")),
         max_request_size=v("serve.max_request_size"),
         max_image_pixels=int(v("serve.max_image_pixels")),
         request_timeout=v("serve.request_timeout"),
@@ -230,6 +233,7 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         shutdown_timeout=str(v("serve.shutdown_timeout")),
         draft_revision=v("serve.draft_revision"),
         loop_adapter=v("serve.loop_adapter"),
+        lora=v("serve.lora"),
     )
 
 

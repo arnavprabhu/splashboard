@@ -146,6 +146,8 @@ def serve_flags(
         argv += ["--ple-file-cache", "on"]
     if serve.loop_adapter:
         argv += _opt("--loop-adapter", p.parse_loop_adapter(serve.loop_adapter))
+    if serve.lora:
+        argv += _opt("--lora", p.parse_lora(serve.lora))
     if serve.chat_template_file:
         argv += _opt("--chat-template-file", p.parse_chat_template_file(serve.chat_template_file))
     if p.parse_max_memory(serve.max_memory) is not None:
@@ -171,6 +173,8 @@ def serve_flags(
         argv += ["--max-context", serve.max_context.strip()]
     if p.parse_decode_share(repr(serve.decode_share)) != p.DEFAULT_DECODE_SHARE:
         argv += ["--decode-share", _number(serve.decode_share)]
+    if p.parse_gpu_share(str(serve.gpu_share)) != p.DEFAULT_GPU_SHARE:
+        argv += ["--gpu-share", str(serve.gpu_share)]
     if p.parse_request_size(serve.max_request_size) != p.DEFAULT_MAX_REQUEST_BYTES:
         argv += ["--max-request-size", serve.max_request_size.strip()]
     if p.parse_max_image_pixels(str(serve.max_image_pixels)) != p.MAX_IMAGE_PIXELS:

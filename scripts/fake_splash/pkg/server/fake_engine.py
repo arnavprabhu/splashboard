@@ -381,6 +381,8 @@ class ServeSettings:
     strict_thinking: bool = False
     shutdown_timeout: float = 5.0
     loop_adapter: str | None = None
+    # 1.8.0's --gpu-share: the share of time the engine keeps the GPU at work.
+    gpu_share: int = 100
 
     @property
     def served_activations(self) -> str:

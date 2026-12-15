@@ -27,6 +27,8 @@ export const SPLASH_MESSAGES = {
   cacheHistorySpacing:
     'must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)',
   queueSize: 'must be a positive number of requests such as 32',
+  // server/serve_options.py parse_gpu_share (1.8.0).
+  gpuShare: 'must be a whole percent from 50 to 100',
   alias: 'model alias must be a non-empty name without whitespace or URL delimiters',
   originWildcard: (v: string) =>
     `${v} is not an origin: only a bare '*' admits every origin; origins are matched exactly, so patterns such as tauri://* or http://*.example.com are not supported`,
@@ -134,6 +136,11 @@ export function fieldError(rule: FieldRule, value: unknown): string | null {
     }
     case 'serve.decode_share':
       return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? null : SPLASH_MESSAGES.decodeShare;
+    case 'serve.gpu_share': {
+      const min = rule.min ?? 50;
+      const max = rule.max ?? 100;
+      return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? null : SPLASH_MESSAGES.gpuShare;
+    }
     case 'serve.max_image_pixels': {
       const min = rule.min ?? 65536;
       const max = rule.max ?? 4194304;
