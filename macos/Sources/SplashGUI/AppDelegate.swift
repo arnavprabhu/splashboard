@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarHost {
     private var terminationApproved = false
     private var powerOffTask: Task<Void, Never>?
     private var observers: [NSObjectProtocol] = []
+    private var statusItem: NSStatusItem?
+    private let statusMenu = NativeStatusMenu()
 
     override init() {
         let paths = HomePaths.fromEnvironment()
@@ -53,6 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarHost {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         FontLoader.registerBundledFonts()
+        installStatusItem()
 
         // A packaged app that replaced the development bundle moves the manager agent to the bundled
         // interpreter before the manager starts. A development bundle (no bundled runtime) does nothing here.
@@ -95,6 +98,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, MenuBarHost {
         })
 
         Task { await model.start() }
+    }
+
+    /// The status item and its menu. The menu is built once and updated in place, so a submenu
+    /// under the mouse survives the live metrics stream (see `NativeStatusMenu`).
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        item.button?.image = StatusItemRenderer.image(icon: model.icon, title: model.title)
+        item.button?.image?.accessibilityDescription = model.accessibilityLabel
+        statusMenu.onCommand = { [weak self] command in
+            let model = self?.model
+            Task { @MainActor in await model?.perform(command) }
+        }
+        statusMenu.update(model.menu)
+        item.menu = statusMenu.menu
+        statusItem = item
+        observeMenuState()
+    }
+
+    /// Re-renders the menu whenever the view model's state changes. The model is `@Observable`
+    /// and the app has no SwiftUI view, so observation is re-armed by hand: read the state that
+    /// feeds the menu and the icon, then watch again.
+    private func observeMenuState() {
+        withObservationTracking {
+            _ = model.menu
+            _ = model.icon
+            _ = model.title
+            _ = model.accessibilityLabel
+        } onChange: { [weak self] in
+            Task { @MainActor in self?.refreshStatusItem() }
+        }
+    }
+
+    private func refreshStatusItem() {
+        statusMenu.update(model.menu)
+        statusItem?.button?.image = StatusItemRenderer.image(icon: model.icon, title: model.title)
+        statusItem?.button?.image?.accessibilityDescription = model.accessibilityLabel
+        observeMenuState()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
