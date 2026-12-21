@@ -194,7 +194,7 @@ class GlobalServeSettings(_Strict):
     max_cache_disk_writes: SizeText = "0"
     persistent_cache: bool = False
     decode_share: float = p.DEFAULT_DECODE_SHARE
-    # --gpu-share (1.8.0): the share of time the engine keeps the GPU at work; 100
+    # --gpu-share (1.8.1): the share of time the engine keeps the GPU at work; 100
     # (Splash's default) owes no pause, a smaller share slows answers to save power.
     gpu_share: int = p.DEFAULT_GPU_SHARE
     max_request_size: SizeText = "128M"
@@ -608,7 +608,7 @@ class ModelServeOverrides(_Sparse):
     verify_rows: VerifyRows = "auto"
     max_context: SizeText = "auto"
     decode_share: float = p.DEFAULT_DECODE_SHARE
-    # --gpu-share (1.8.0), this model's own; 100 owes no pause.
+    # --gpu-share (1.8.1), this model's own; 100 owes no pause.
     gpu_share: int = p.DEFAULT_GPU_SHARE
     max_image_pixels: int = p.MAX_IMAGE_PIXELS
     disable_ane: bool = False

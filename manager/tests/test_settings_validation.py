@@ -194,8 +194,8 @@ def test_field_errors(path: str, value: Any, message: str) -> None:
 
 def test_gpu_share_and_lora_are_checked_per_model_too() -> None:
     """A per-model override goes through the same parser as the global value:
-    gpu_share outside 50 to 100 and a lora that is not a folder's path are
-    refused under models[...].serve as they are under global.serve."""
+    gpu_share outside 50 to 100 is refused under models[...].serve as it is
+    under global.serve."""
     share = errors(doc_with("serve.gpu_share", 49, model=MLX))
     assert any("must be a whole percent from 50 to 100" in m for _, m in share), share
     ok = errors(doc_with("serve.gpu_share", 75, model=MLX))

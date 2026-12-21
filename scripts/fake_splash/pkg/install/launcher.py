@@ -122,6 +122,21 @@ def _local_path(value: str) -> str:
     return str(Path(value).expanduser().absolute())
 
 
+# server/protocol.py LEAST_GPU_SHARE_PERCENT (1.8.1).
+LEAST_GPU_SHARE_PERCENT = 50
+
+
+def _parse_gpu_share(value: str) -> int:
+    """server/serve_options.py parse_gpu_share (1.8.1): a whole percent, 50 to 100."""
+    try:
+        percent = int(value)
+    except ValueError:
+        percent = 0
+    if not LEAST_GPU_SHARE_PERCENT <= percent <= 100:
+        raise argparse.ArgumentTypeError(f"must be a whole percent from {LEAST_GPU_SHARE_PERCENT} to 100")
+    return percent
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """install/launcher.py parse_args (1.5.0), with the same help text and groups.
     An agent command takes its own --port (#311); the agent's --port goes after --.
@@ -231,6 +246,19 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--port",
         type=_parse_port,
         help=f"HTTP port (default: SPLASH_PORT or {serve_options.DEFAULT_PORT})",
+    )
+    # 1.8.1: the share of the time the engine keeps the GPU at work.
+    groups["requests"].add_argument(
+        "--gpu-share",
+        type=_parse_gpu_share,
+        default=100,
+        metavar="PERCENT",
+        help="the share of the time the engine keeps the GPU at work, "
+        f"{LEAST_GPU_SHARE_PERCENT} to 100: below 100 each command, prefill "
+        "or decode, owes a pause of its time times 100 / PERCENT - 1, which "
+        "the engine waits once 50 ms is owed, so that the GPU draws less "
+        "power and the fans may slow down while answers come about that "
+        "much slower (default: 100, no pauses)",
     )
     serve_options.add_serve_arguments(server, groups)
     for name in CLIENTS:

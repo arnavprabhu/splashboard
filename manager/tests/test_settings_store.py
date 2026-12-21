@@ -550,7 +550,7 @@ def test_v3_moves_the_streamed_store_and_verify_flags_into_settings(paths: Paths
 
 
 def test_v5_moves_gpu_share_and_lora_into_settings() -> None:
-    """A Splashboard that ran Splash 1.8.0's --gpu-share or 1.8.1's --lora as
+    """A Splashboard that ran Splash 1.8.1's --gpu-share or --lora as
     untested could pass them only in engine.extra_flags. They move into their
     settings; a value the setting refuses stays, and validation then names it."""
     v5 = {

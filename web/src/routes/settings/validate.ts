@@ -27,7 +27,7 @@ export const SPLASH_MESSAGES = {
   cacheHistorySpacing:
     'must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)',
   queueSize: 'must be a positive number of requests such as 32',
-  // server/serve_options.py parse_gpu_share (1.8.0).
+  // server/serve_options.py parse_gpu_share (1.8.1).
   gpuShare: 'must be a whole percent from 50 to 100',
   alias: 'model alias must be a non-empty name without whitespace or URL delimiters',
   originWildcard: (v: string) =>

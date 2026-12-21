@@ -90,7 +90,7 @@ _ADOPTED_FLAGS: dict[str, tuple[str, Callable[[str], Any]]] = {
     "--shutdown-timeout": ("shutdown_timeout", p.parse_shutdown_timeout),
     "--ple-file-cache": ("ple_file_cache", lambda value: _on_off(value)),
     "--strict-thinking": ("strict_thinking", lambda value: True),
-    # Splash 1.8.0's --gpu-share and 1.8.1's --lora (settings v6).
+    # Splash 1.8.1's --gpu-share and --lora (settings v6).
     "--gpu-share": ("gpu_share", p.parse_gpu_share),
     "--lora": ("lora", p.parse_lora),
 }
@@ -197,7 +197,7 @@ def _v4_to_v5(data: dict[str, Any]) -> dict[str, Any]:
 
 
 def _v5_to_v6(data: dict[str, Any]) -> dict[str, Any]:
-    """Splash 1.8.0's --gpu-share and 1.8.1's --lora have settings of their own. A
+    """Splash 1.8.1's --gpu-share and --lora have settings of their own. A
     Splashboard that ran them as untested could pass them only in
     `engine.extra_flags`; they move into those settings."""
     glob = data.get("global")

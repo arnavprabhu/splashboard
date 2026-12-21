@@ -30,8 +30,6 @@ MAX_SCORE_TOKENS = 255
 # the model opens the reasoning itself, at most this many.
 MAX_THINKING_END_TOKENS = 64
 MAX_THINKING_START_TOKENS = 8
-# The least whole percent --gpu-share takes, as protocol.py (1.8.0) has it.
-LEAST_GPU_SHARE_PERCENT = 50
 # Patches per image, the most the vision encoder takes; the server's pixel
 # cap may allow fewer.
 MAX_IMAGE_PATCHES = 16384

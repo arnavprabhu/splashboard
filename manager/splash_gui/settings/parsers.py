@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ipaddress
 import math
+import os
 import re
 from decimal import Decimal
 from pathlib import Path
@@ -38,12 +39,10 @@ VERIFY_ROWS: tuple[str, ...] = ("auto", "all")
 DEFAULT_MAX_REQUEST_BYTES = 128 * 1024 * 1024
 DEFAULT_QUEUE_SIZE = 32
 DEFAULT_DECODE_SHARE = 0.5  # the engine's default when --decode-share is absent
-# --gpu-share (1.8.0): the share of time the engine keeps the GPU at work, a whole
+# --gpu-share (1.8.1): the share of time the engine keeps the GPU at work, a whole
 # percent 50 to 100; 100 (the default) owes no pause. protocol.py LEAST_GPU_SHARE_PERCENT.
 DEFAULT_GPU_SHARE = 100
 LEAST_GPU_SHARE_PERCENT = 50
-# assembly.py LORA_FILES: a PEFT LoRA adapter's directory holds both.
-LORA_FILES = ("adapter_config.json", "adapter_model.safetensors")
 # --idle-release's default, "10m" (serve_options.py help; 1.2.1 release notes).
 DEFAULT_IDLE_RELEASE = "10m"
 DEFAULT_IDLE_RELEASE_S = 600.0
@@ -302,7 +301,7 @@ def parse_decode_share(value: str) -> float:
 
 
 def parse_gpu_share(value: str) -> int:
-    # serve_options.py parse_gpu_share (1.8.0): a whole percent, 50 to 100.
+    # serve_options.py parse_gpu_share (1.8.1): a whole percent, 50 to 100.
     try:
         percent = int(value)
     except ValueError:
@@ -454,7 +453,8 @@ def parse_lora(value: str) -> str:
     """--lora (1.8.1): a local PEFT LoRA adapter's directory. launcher.py
     _local_path: absolute, its parent resolved, the folder's own name kept; the
     engine checks the adapter's files as it loads them."""
-    path = Path(value).expanduser().absolute()
+    # abspath, not resolve(): '..' collapses as Splash's does, but the folder's own link stays.
+    path = Path(os.path.abspath(Path(value).expanduser()))  # noqa: PTH100
     return str(path.parent.resolve() / path.name)
 
 

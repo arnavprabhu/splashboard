@@ -1,5 +1,5 @@
 /** Splash 1.8.1's settings: --gpu-share's percent range, as the form checks it
- * before saving (Splash 1.8.0's server/serve_options.py parse_gpu_share). */
+ * before saving (server/serve_options.py parse_gpu_share). */
 
 import { describe, expect, it } from 'vitest';
 import { fieldError, SPLASH_MESSAGES } from '../src/routes/settings/validate';
