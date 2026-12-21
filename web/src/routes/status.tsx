@@ -121,7 +121,7 @@ export default function StatusPage() {
   return (
     <>
       <SubNav items={STATUS_TABS} label={t("status.tabs")} exact />
-      <StatusHeader engine={e} models={models} modelsFailed={!!installed.error} persistentCache={persistent} />
+      <StatusHeader engine={e} models={models} modelsFailed={!!installed.error} persistentCache={persistent} raw={raw.data} />
       <StateBanners engine={e} />
       {e && group === "starting" && <StartupBand engine={e} />}
       {e && failed ? (

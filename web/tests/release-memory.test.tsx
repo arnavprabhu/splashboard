@@ -13,7 +13,8 @@ vi.mock('../src/routes/status/api', async (importOriginal) => ({
   releaseMemory: () => releaseMemory(),
 }));
 
-const { MemoryBand, canReleaseMemory } = await import('../src/routes/status/Bands');
+const { MemoryBand } = await import('../src/routes/status/Bands');
+const { canReleaseMemory } = await import('../src/routes/status/engine-actions');
 const { engine } = await import('../src/store');
 
 const loaded = { weights: { released: false, idle_release_seconds: null, restores: 0 } };

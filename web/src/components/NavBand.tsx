@@ -59,7 +59,7 @@ export function ThemeToggle() {
   );
 }
 
-/** Wordmark · meta (engine version · model · state chip) · text links · theme toggle. */
+/** Wordmark · meta (state chip, model, engine version) · text links · theme toggle. */
 export function NavBand({ engineVersion, model, state, authEnabled, onLogout, tokps, modelsProgress, engineMissing, linksHidden, connecting }: NavBandProps) {
   const [location] = useLocation();
   const items = linksHidden ? [] : engineMissing ? NAV_ITEMS.filter((i) => i.href === '/settings') : NAV_ITEMS;
@@ -68,25 +68,18 @@ export function NavBand({ engineVersion, model, state, authEnabled, onLogout, to
       <Link href="/status" class="navband-mark" aria-label="Splashboard, status">
         Splashboard
       </Link>
+      {/* One line: state, model, speed while busy, engine version. Gaps, not separators, so nothing dangles. */}
       <div class="navband-meta meta" aria-label="Engine">
-        {/* Each separator trails its item inside one group, so a wrapped line never starts with "·". */}
-        <span class="navband-item">
-          <span>{engineMissing ? t('nav.engine_missing') : engineVersion ? t('nav.engine', { version: engineVersion }) : t('nav.engine_unknown')}</span>
-          <span aria-hidden="true">·</span>
-        </span>
-        <span class="navband-item">
-          <span class="mono">{model ?? t('nav.no_model')}</span>
-          <span aria-hidden="true">·</span>
-        </span>
-        <span class="navband-item">
-          <StatusChip state={state ?? null} label={connecting ? t('state.connecting') : undefined} />
-          {tokps && <span aria-hidden="true">·</span>}
+        <StatusChip state={state ?? null} label={connecting ? t('state.connecting') : undefined} />
+        <span class="mono navband-model" title={model ?? undefined}>
+          {model ? model.slice(model.indexOf('/') + 1) : t('nav.no_model')}
         </span>
         {tokps && (
           <span class="tnum" data-testid="nav-tokps">
             {tokps}
           </span>
         )}
+        <span class="navband-version">{engineMissing ? t('nav.engine_missing') : engineVersion ? t('nav.engine', { version: engineVersion }) : t('nav.engine_unknown')}</span>
       </div>
       <nav aria-label={t('nav.main')}>
         <ul class="navband-links">

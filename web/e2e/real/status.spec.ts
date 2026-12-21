@@ -13,6 +13,10 @@ test.describe('status bands against the real manager', () => {
       .toBe('ready');
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto('/admin/status');
+    // The engine bands start folded to one line; the folded line already names the split.
+    await expect(page.getByTestId('fold-neural-engine')).toContainText('Off · GPU only');
+    await page.getByTestId('fold-neural-engine').click();
+    await page.getByTestId('fold-memory').click();
     const band = page.locator('#neural-engine');
     await expect(band.getByText('Off · GPU only')).toBeVisible();
     await expect(band.getByText('the target has no dense FFN layers')).toBeVisible();

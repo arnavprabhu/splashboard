@@ -162,25 +162,17 @@ test.describe('Status charts on a Retina screen', () => {
   });
 });
 
-test('row 9: header separators never start a line', async ({ page }, info) => {
+test('row 9: the header meta is one line, with no separators to strand', async ({ page }, info) => {
   test.skip(info.project.name === 'phone', 'desktop width');
   await page.setViewportSize({ width: 1280, height: 800 });
   await mockManager(page, { engine: READY });
   await page.goto('/admin/status');
-  // The meta's own separators (the status chip's dot is aria-hidden too, so scope to the item groups).
-  const dots = page.locator('.navband-meta .navband-item > [aria-hidden="true"]');
-  await expect(dots.first()).toBeAttached();
-  const orphans = await dots.evaluateAll((els) =>
-    els.filter((dot) => {
-      const prev = dot.previousElementSibling;
-      if (!prev) return true;
-      // The dot shares a line with the text before it (which may wrap).
-      const p = prev.getBoundingClientRect();
-      const d = dot.getBoundingClientRect();
-      return d.top < p.top - 8 || d.bottom > p.bottom + 8 || d.left < p.left;
-    }).length,
-  );
-  expect(orphans).toBe(0);
+  const meta = page.locator('.navband-meta');
+  await expect(meta.locator('.chip')).toBeVisible();
+  // State, model and version share one line; a long model ID is cut with an ellipsis instead of wrapping.
+  const tops = await meta.evaluate((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().top + c.getBoundingClientRect().height / 2)));
+  expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(4);
+  expect(await meta.getByText('·', { exact: true }).count()).toBe(0);
 });
 
 // ---------- Models (rows 11, 15, 23) ----------

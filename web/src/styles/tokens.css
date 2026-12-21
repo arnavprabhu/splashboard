@@ -122,8 +122,9 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+/* One step under the page title (40–76 px): item names, settings sections, sheet titles. */
 .heading {
-  font-size: clamp(44px, 4.5vw, 56px);
+  font-size: clamp(28px, 3vw, 40px);
   font-weight: 800;
   font-stretch: 80%;
   line-height: 1;
@@ -214,6 +215,12 @@ a:hover {
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* A page heading takes focus on navigation so screen readers announce the page; it is not a control,
+   so it draws no ring. */
+h1[tabindex='-1']:focus {
+  outline: none;
 }
 
 ::selection {

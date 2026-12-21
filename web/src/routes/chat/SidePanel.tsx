@@ -139,7 +139,10 @@ function numStr(v: unknown): string | null {
   return typeof v === 'number' && Number.isFinite(v) ? String(v) : null;
 }
 
+/** Where a value comes from, shown only when it is not the default: the placeholder already shows
+ * the default value, so "Model default" and "Splash default" tags would repeat it on every field. */
 function SourceTag({ source }: { source: 'profile' | 'model_default' | 'splash_default' | 'set_here' }) {
+  if (source === 'model_default' || source === 'splash_default') return null;
   return <Tag tone={source === 'set_here' ? 'ink' : 'mute'}>{t(`chat.source.${source}`)}</Tag>;
 }
 
@@ -187,10 +190,9 @@ function SamplingTab(p: SidePanelProps) {
       </div>
       <div class="field">
         <div class="field-head cluster">
-          <label class="label" for="chat-effort">
+          <label class="label" for="chat-effort" title="reasoning_effort">
             {t('chat.sampling.reasoning_effort')}
           </label>
-          <span class="meta flag mono">reasoning_effort</span>
           <SourceTag source={f.reasoning_effort ? 'set_here' : typeof p.profileOverlay.reasoning_effort === 'string' ? 'profile' : 'model_default'} />
         </div>
         <Select
@@ -217,10 +219,9 @@ function SamplingTab(p: SidePanelProps) {
         return (
           <div class="field" key={k} data-invalid={err ? 'true' : undefined} data-field={k}>
             <div class="field-head cluster">
-              <label class="label" for={`chat-${k}`}>
+              <label class="label" for={`chat-${k}`} title={k}>
                 {label}
               </label>
-              <span class="meta flag mono">{k}</span>
               <SourceTag source={setHere ? 'set_here' : eff.source} />
             </div>
             <div class="cluster chat-num">
@@ -254,8 +255,9 @@ function SamplingTab(p: SidePanelProps) {
       })}
       <div class="field" data-invalid={p.errors.stop ? 'true' : undefined}>
         <div class="field-head cluster">
-          <span class="label">{t('chat.sampling.stop')}</span>
-          <span class="meta flag mono">stop</span>
+          <span class="label" title="stop">
+            {t('chat.sampling.stop')}
+          </span>
           <SourceTag source={f.stop.length ? 'set_here' : 'model_default'} />
         </div>
         {p.constrained && f.stop.length > 0 && <p class="meta">{t('chat.sampling.stop_with_tools')}</p>}
@@ -270,10 +272,9 @@ function SamplingTab(p: SidePanelProps) {
       </div>
       <div class="field">
         <div class="field-head cluster">
-          <label class="label" for="chat-priority">
+          <label class="label" for="chat-priority" title="priority">
             {t('chat.sampling.priority')}
           </label>
-          <span class="meta flag mono">priority</span>
         </div>
         <Select
           id="chat-priority"
@@ -285,8 +286,9 @@ function SamplingTab(p: SidePanelProps) {
       </div>
       <div class="field">
         <div class="field-head cluster">
-          <span class="label">{t('chat.sampling.ignore_eos')}</span>
-          <span class="meta flag mono">ignore_eos</span>
+          <span class="label" title="ignore_eos">
+            {t('chat.sampling.ignore_eos')}
+          </span>
         </div>
         {p.constrained ? (
           <Tooltip text={t('chat.sampling.ignore_eos_disabled')}>
@@ -301,10 +303,9 @@ function SamplingTab(p: SidePanelProps) {
       </div>
       <div class="field" data-invalid={p.errors.kwargs ? 'true' : undefined}>
         <div class="field-head cluster">
-          <label class="label" for="chat-kwargs">
+          <label class="label" for="chat-kwargs" title="chat_template_kwargs">
             {t('chat.sampling.kwargs')}
           </label>
-          <span class="meta flag mono">chat_template_kwargs</span>
         </div>
         <TextArea id="chat-kwargs" class="mono" rows={4} value={f.kwargs} onChange={(v) => set({ kwargs: v })} />
         <div class="cluster">
@@ -428,9 +429,10 @@ function ToolsTab(p: SidePanelProps) {
         {p.choiceError && <p class="field-error">{p.choiceError}</p>}
       </div>
       <div class="field">
-        <span class="label">{t('chat.tools.parallel')}</span>
+        <span class="label" title="parallel_tool_calls">
+          {t('chat.tools.parallel')}
+        </span>
         <Toggle checked={p.parallel} onChange={p.onParallel} label={t('chat.tools.parallel')} />
-        <span class="meta flag mono">parallel_tool_calls</span>
       </div>
       <fieldset class="field chat-exec">
         <legend class="label">{t('chat.tools.execution')}</legend>

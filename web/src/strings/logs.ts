@@ -103,7 +103,7 @@ export const logsStrings = {
   "logs.diag.raw_collapse": "Collapse all",
   "logs.diag.raw_stopped": "Engine stopped — /status is not available.",
   "logs.diag.raw_last": "Last snapshot {time}",
-  "logs.diag.raw_schema": "This Splash reports /status schema {schema}; Splashboard reads schema 6. Some numbers may be missing.",
+  "logs.diag.raw_schema": "This Splash reports /status schema {schema}; Splashboard reads schema {known}. Some numbers may be missing.",
   "logs.diag.raw_thing": "engine status",
   "logs.diag.traces": "Crash traces",
   "logs.diag.traces_on": "Recording on · {dir} · {n} files · {size} (max 4 / 64 MB)",
