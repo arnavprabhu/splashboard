@@ -65,6 +65,7 @@ def test_an_in_memory_target_streams_nothing():
         "resident": budget["context_bounds"]["resident"],
         "spilled": 0,
         "disk": 0,
+        "asked": 0,
         "bound": "model",
     }
     assert status["identity"]["cache"]["rope_scaling"] is None

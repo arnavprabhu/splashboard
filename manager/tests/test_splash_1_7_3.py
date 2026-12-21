@@ -79,7 +79,8 @@ def test_reasoning_effort_alone_reaches_every_request(paths) -> None:
 
 def test_the_option_limits_are_the_engines() -> None:
     assert p.CACHED_STATES == ("int8", "exact") and p.ACTIVATIONS == ("auto", "bf16")
-    assert (p.DEFAULT_CONCURRENT_REQUESTS, p.MAX_CONCURRENT_REQUESTS) == (4, 8)
+    # Up to 8 requests at once until 1.9.0, 64 since.
+    assert (p.DEFAULT_CONCURRENT_REQUESTS, p.MAX_CONCURRENT_REQUESTS) == (4, 64)
 
 
 def test_inkling_is_a_family_with_its_geometry() -> None:
@@ -113,7 +114,7 @@ def test_the_disk_metrics_split_their_reads_and_keep_write_totals(app: FastAPI) 
 
 def test_the_neural_engine_is_calibrated_only_for_a_dense_model() -> None:
     # --recalibrate-ane is a dense family's option (the engine ignores it otherwise).
-    assert frozenset({"Qwen3.8-27B"}) == cat.DENSE_FAMILIES
+    assert frozenset({"Qwen3.8-27B", "Muse-Glimmer-1.5-30B"}) == cat.DENSE_FAMILIES
     assert cat.family_guess("unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M") not in cat.DENSE_FAMILIES
     assert cat.family_guess(FLINT) not in cat.DENSE_FAMILIES
 

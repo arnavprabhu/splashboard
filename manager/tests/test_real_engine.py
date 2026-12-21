@@ -67,7 +67,7 @@ def inspect(repo_id: str, engine_python: Path, variant: str | None = None) -> di
         ).encode(),
         capture_output=True,
         env={**os.environ, "PYTHONPATH": str(SPLASH_PKG)},
-        timeout=120,
+        timeout=600,
         check=False,
     )
     assert proc.returncode == 0, proc.stderr.decode(errors="replace")[-2000:]
@@ -112,7 +112,7 @@ def test_the_installed_engine_is_in_the_supported_range() -> None:
 
     info = d.discover(env={"PATH": "/usr/bin:/bin"})
     assert info.found and info.source == "brew"
-    assert info.version is not None and info.version.startswith("1.8."), info.version
+    assert info.version is not None and info.version.startswith("1.9."), info.version
     assert info.support == "supported", info.version
     assert info.pkg is not None and info.pkg.resolve() == SPLASH_PKG.resolve()
     assert info.python is not None and info.python.exists()
@@ -277,13 +277,12 @@ def test_a_real_gguf_repo_lists_its_variants_and_a_loadable_one(engine_python: P
 
 @needs_engine
 @needs_network
-def test_a_bf16_gguf_variant_is_reported_unloadable(engine_python: Path) -> None:
-    """The BF16 variant is refused. Splash loads quantized GGUFs only (a whole-BF16
-    model is refused by install/gguf.py require_loadable), and this repository keeps
-    its BF16 split in a folder, which select_gguf never takes from the root."""
+def test_a_bf16_gguf_variant_is_reported_loadable(engine_python: Path) -> None:
+    """From Splash 1.9.0 a whole-BF16 GGUF is a target like any other: the engine's
+    model check plans it from its headers (refused before)."""
     repo = "unsloth/Qwen3.8-27B-GGUF"
     result = inspect(repo, engine_python, variant="BF16")
-    assert not any(r["compatible"] for r in result["results"]), result
+    assert any(r["compatible"] for r in result["results"]), result
 
 
 @needs_engine
@@ -324,13 +323,13 @@ def test_flint_is_compatible_text_only(engine_python: Path) -> None:
 
 @needs_engine
 @needs_network
-def test_flint_s_plain_release_is_refused_as_unquantized(engine_python: Path) -> None:
-    """Flint loads from an MLX checkpoint from 1.7.1, so its BF16 release gets the
-    format refusal every plain release gets, not the GGUF-only one of 1.4.1."""
+def test_flint_s_plain_release_loads_from_1_9_0(engine_python: Path) -> None:
+    """Flint's BF16 release, refused as unquantized from 1.7.1 to 1.8.x, loads as
+    16-bit weights from Splash 1.9.0."""
     result = inspect("RecursiveSI/flint", engine_python)
-    assert not any(r["compatible"] for r in result["results"]), result
-    reasons = [r.get("reason") or "" for r in result["results"]]
-    assert any("this model requires an MLX checkpoint" in reason for reason in reasons), reasons
+    compatible = [r for r in result["results"] if r["compatible"]]
+    assert compatible, result
+    assert compatible[0]["family"] == "Flint" and compatible[0]["format"] == "mlx"
 
 
 @needs_engine
@@ -377,14 +376,15 @@ def test_inkling_2_mini_is_compatible_from_a_gguf_and_an_mlx_checkpoint(
 @needs_engine
 @needs_network
 def test_qwen4_is_compatible_from_a_gguf_and_an_mlx_checkpoint(engine_python: Path) -> None:
-    """Splash 1.7.6's family, with incoai's draft. Unsloth's MTP/ folder holds two
-    whole draft GGUFs (dflash-*.gguf, not named as MTP heads), so the engine lists it
-    as a folder target and its check refuses it; the GUI shows that refusal."""
+    """Splash 1.7.6's family, with incoai's draft. Unsloth's MTP/ folder holds MTP
+    heads and DFlash drafts (dflash-*.gguf), companions from Splash 1.9.0, so it is no
+    target and no variant."""
     gguf = inspect("unsloth/Qwen4-35B-A3B-GGUF", engine_python, variant="UD-Q4_K_M")
+    assert "MTP" not in {v["name"] for v in gguf["variants"]}
     mtp = inspect("unsloth/Qwen4-35B-A3B-GGUF", engine_python, variant="MTP")
     [refused] = mtp["results"]
     assert refused["compatible"] is False
-    assert "is not one part of the split GGUF in MTP/" in refused["reason"], refused
+    assert "no single GGUF matches :MTP" in refused["reason"], refused
     compatible = [r for r in gguf["results"] if r["compatible"]]
     assert compatible, [r.get("reason") for r in gguf["results"]]
     assert compatible[0]["family"] == "Qwen4-35B-A3B" and compatible[0]["format"] == "gguf"

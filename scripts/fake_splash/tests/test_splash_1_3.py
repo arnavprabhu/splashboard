@@ -99,8 +99,9 @@ def test_overload_is_a_retryable_503_in_each_apis_format(make_engine):
 
 
 def test_a_connection_past_every_slot_gets_the_canned_503(make_engine):
-    fake = make_engine(args=["--no-webui", "--queue-size", "1"])
-    # --queue-size 1 plus 64 control slots: hold all 65 open, each yet to send a request.
+    fake = make_engine(args=["--no-webui", "--queue-size", "1", "--max-concurrent-requests", "1"])
+    # --queue-size 1 (one lane, which 1.9.0 would raise it to) plus 64 control slots:
+    # hold all 65 open, each yet to send a request.
     held = []
     try:
         for _ in range(65):

@@ -104,7 +104,7 @@ export function textOf(m: Pick<ChatMessage, 'content'>): string {
 /** An attachment in the composer, before and after upload. */
 export interface DraftAttachment {
   id: string;
-  kind: 'image' | 'pdf';
+  kind: 'image' | 'pdf' | 'video';
   name: string;
   mime: string;
   bytes: number;

@@ -16,7 +16,7 @@ from splash_gui.settings.effective import (
     sampling_defaults,
 )
 from splash_gui.settings.model import SETTINGS_VERSION, SettingsDocument
-from splash_gui.settings.presets import GIB, apply_preset, recommend
+from splash_gui.settings.presets import GIB, apply_preset, preset_settings, recommend
 from splash_gui.settings.store import (
     SettingsReadOnlyError,
     SettingsStore,
@@ -370,7 +370,20 @@ def test_recommendations(preset: Any, gb: int, primary: str) -> None:
 
 
 def test_small_mac_gets_no_recommendation() -> None:
-    assert recommend("coding", 16 * GIB).primary is None
+    assert recommend("coding", 8 * GIB).primary is None
+
+
+@pytest.mark.parametrize("preset", ["coding", "chat", "speed"])
+def test_a_16_gb_mac_gets_splash_s_2_bit_picks(preset: Any) -> None:
+    # Splash 1.9.0 suggests 2-bit GGUFs for 16 GB Macs; the coding preset leaves the
+    # context to Splash there.
+    rec = recommend(preset, 16 * GIB)
+    assert rec.primary is not None and rec.primary.model == "unsloth/Qwen4-35B-A3B-GGUF:UD-Q2_K_XL"
+    assert [a.model for a in rec.alternatives] == [
+        "unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL",
+        "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL",
+    ]
+    assert preset_settings("coding", 16 * GIB)["serve.max_context"] == "auto"
 
 
 def test_coding_24gb_applies_language_only() -> None:

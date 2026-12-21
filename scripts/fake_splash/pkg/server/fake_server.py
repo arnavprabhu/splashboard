@@ -88,7 +88,11 @@ POST_ROUTES = (
     "/v1/judgments",
     "/v1/systemone",
     "/v1/memory/release",
+    # 1.8.1: the GPU share, changed while the server runs.
+    "/v1/gpu-share",
 )
+# Routes that change the server's own state and never queue in the native core.
+CONTROL_ROUTES = ("/v1/memory/release", "/v1/gpu-share")
 # server/server.py POST_ROUTES (1.3.2): the routes that take no fields.
 FIELDLESS_ROUTES = ("/v1/memory/release",)
 # server/output.py MAX_STOP_CHARACTERS (1.6.0).
@@ -676,7 +680,7 @@ class FakeHandler(BaseHTTPRequestHandler):
             return
         admission = engine.token_counts if prompt_only else engine.requests
         # A release is refused like a request but never queues in the native core.
-        queued = not prompt_only and path not in FIELDLESS_ROUTES
+        queued = not prompt_only and path not in CONTROL_ROUTES
         if (queued and engine.queue_full()) or not admission.acquire():
             self._safe_error(APIError(503, "frontend request capacity is exhausted", "frontend_overloaded"))
             return
@@ -707,6 +711,7 @@ class FakeHandler(BaseHTTPRequestHandler):
                 "/v1/judgments": self._judgment,
                 "/v1/systemone": self._systemone,
                 "/v1/memory/release": self._memory_release,
+                "/v1/gpu-share": self._gpu_share,
             }[path]
             handler(body, deadline)
         except SystemOneError as error:
@@ -745,6 +750,17 @@ class FakeHandler(BaseHTTPRequestHandler):
             ),
             log=False,
         )
+
+    def _gpu_share(self, body: dict, deadline: float) -> None:
+        """server/server.py `_post_gpu_share` (1.8.1): a whole percent from 50 to 100."""
+        for field in body:
+            if field != "percent":
+                raise APIError(400, f"{field} is not supported")
+        percent = body.get("percent")
+        least = serve_options.LEAST_GPU_SHARE_PERCENT
+        if type(percent) is not int or not least <= percent <= 100:
+            raise APIError(400, f"percent must be a whole number from {least} to 100")
+        self._json(200, {"gpu_share": self.engine.set_gpu_share(percent)})
 
     def _deadline(self, body: dict, started_at: float) -> float:
         timeout = body.get("timeout")
@@ -2024,15 +2040,16 @@ def settings_from_args(args) -> ServeSettings:
         cache_dir=args.cache_dir,
         kv_format=args.kv_format,
         language_only=args.language_only,
-        queue_size=args.queue_size,
+        # 1.9.0: auto (None) admits twice the lanes, at least 32; a size below the lanes is raised to them.
+        queue_size=serve_options.queue_size(args),
         max_request_size=args.max_request_size,
         request_timeout=args.request_timeout,
         served_model_names=list(args.served_model_name),
         announce_served_name=args.announce_served_name,
         default_reasoning_effort=args.default_reasoning_effort,
         decode_share=args.decode_share,
-        # The launcher adds --gpu-share; a parser of the serve options alone has none.
-        gpu_share=getattr(args, "gpu_share", 100),
+        gpu_share=args.gpu_share,
+        decode_gap=args.decode_gap,
         max_image_pixels=args.max_image_pixels,
         idle_release=args.idle_release,
         disable_ane=args.disable_ane,

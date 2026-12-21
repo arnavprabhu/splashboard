@@ -275,7 +275,7 @@ def test_reset_restores_defaults_and_keeps_data_settings(app: FastAPI, client: T
     assert client.put("/api/admin/settings", json=document).status_code == 200
     result = client.post("/api/admin/settings/reset").json()
     after = result["settings"]
-    assert after["global"]["serve"]["queue_size"] == 32
+    assert after["global"]["serve"]["queue_size"] is None
     assert after["global"]["routing"]["load_timeout"] == 120
     assert after["models"] == {}
     assert after["global"]["storage"]["models_dir"] == "/tmp/elsewhere-models"

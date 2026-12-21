@@ -88,20 +88,16 @@ _ADOPTED_FLAGS: dict[str, tuple[str, Callable[[str], Any]]] = {
     "--weights": ("weights", p.parse_weights),
     "--cache-history-spacing": ("cache_history_spacing", p.parse_cache_history_spacing),
     "--shutdown-timeout": ("shutdown_timeout", p.parse_shutdown_timeout),
-    "--ple-file-cache": ("ple_file_cache", lambda value: _on_off(value)),
-    "--strict-thinking": ("strict_thinking", lambda value: True),
-    # Splash 1.8.1's --gpu-share and --lora (settings v6).
+    "--ple-file-cache": ("ple_file_cache", p.parse_ple_file_cache),
+    # A bare --strict-thinking is on.
+    "--strict-thinking": ("strict_thinking", lambda value: p.parse_strict_thinking(value or "on")),
+    # Splash 1.8.1's --gpu-share and --lora and 1.9.0's --decode-gap (settings v6).
     "--gpu-share": ("gpu_share", p.parse_gpu_share),
     "--lora": ("lora", p.parse_lora),
+    "--decode-gap": ("decode_gap", p.parse_decode_gap),
 }
-# The adopted flags that take no value.
+# The adopted flags that may take no value.
 _SWITCHES = frozenset({"--strict-thinking"})
-
-
-def _on_off(value: str) -> bool:
-    if value not in ("on", "off"):
-        raise ValueError("invalid choice")
-    return value == "on"
 
 
 def _adopt_extra_flags(glob: dict[str, Any], version: int) -> None:
@@ -137,6 +133,7 @@ def _adopt_extra_flags(glob: dict[str, Any], version: int) -> None:
             "ple_file_cache",
             "strict_thinking",
             "gpu_share",
+            "decode_gap",
         )
         serve[key] = parsed if typed else value
         log.info(
@@ -196,13 +193,38 @@ def _v4_to_v5(data: dict[str, Any]) -> dict[str, Any]:
     return data
 
 
+def _tri_state(serve: object) -> None:
+    """--ple-file-cache and --strict-thinking take auto, on or off from Splash 1.9.0.
+    A stored switch becomes a choice: on stays on; the PLE file cache's off (1.8.0's
+    default) becomes auto, 1.9.0's default, and Finish thinking's off stays off."""
+    if not isinstance(serve, dict):
+        return
+    if isinstance(cache := serve.get("ple_file_cache"), bool):
+        serve["ple_file_cache"] = "on" if cache else "auto"
+    if isinstance(strict := serve.get("strict_thinking"), bool):
+        serve["strict_thinking"] = "on" if strict else "off"
+
+
 def _v5_to_v6(data: dict[str, Any]) -> dict[str, Any]:
-    """Splash 1.8.1's --gpu-share and --lora have settings of their own. A
-    Splashboard that ran them as untested could pass them only in
-    `engine.extra_flags`; they move into those settings."""
+    """Splash 1.8.1's --gpu-share and --lora and 1.9.0's --decode-gap have settings of
+    their own. A Splashboard that ran them as untested could pass them only in
+    `engine.extra_flags`; they move into those settings. The PLE file cache and
+    Finish thinking become three-way choices (`_tri_state`), and the queue size
+    Splash used to default to, 32, becomes 1.9.0's auto, which is 32 for up to 16
+    requests at once and grows with them past that."""
     glob = data.get("global")
+    serve = glob.get("serve") if isinstance(glob, dict) else None
+    if isinstance(serve, dict):
+        _tri_state(serve)
+        if serve.get("queue_size") == p.DEFAULT_QUEUE_SIZE:
+            del serve["queue_size"]
+            log.info("settings.json v6: queue size set to auto")
     if isinstance(glob, dict):
         _adopt_extra_flags(glob, 6)
+    models = data.get("models")
+    for entry in models.values() if isinstance(models, dict) else ():
+        if isinstance(entry, dict):
+            _tri_state(entry.get("serve"))
     data["version"] = 6
     return data
 

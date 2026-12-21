@@ -310,6 +310,8 @@ def classify_error(text: str) -> EngineError | None:
         or "stores every projection and expert unquantized" in lowered
         # install/gguf.py require_quantized (1.6.0).
         or "stores its weights unquantized" in lowered
+        # The engine's model check from 1.9.0 (runtime/model/GgufImage.cpp `refusal`).
+        or "gguf tensors this build cannot load" in lowered
         or "unsupported gguf" in lowered
         or "input rotation is not one splash runs" in lowered
         or "has no vision tower" in lowered
@@ -327,7 +329,11 @@ def classify_error(text: str) -> EngineError | None:
                     patch={"serve.language_only": True},
                 )
             )
-        if "choose another variant" in lowered or "choose a quantized variant" in lowered:
+        if (
+            "choose another variant" in lowered
+            or "choose a quantized variant" in lowered
+            or "take the repository's bf16 variant" in lowered
+        ):
             suggestions.append(
                 EngineSuggestion(action="smaller_variant", label="Pick another variant")
             )

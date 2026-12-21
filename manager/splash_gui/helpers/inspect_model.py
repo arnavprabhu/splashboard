@@ -186,14 +186,17 @@ def main() -> None:
         A 256 KB buffer in front serves them in C (0.3 s); the stream underneath
         is read in the same order and fetches the same blocks."""
 
-        def open(self, name: str) -> Any:
+        def open(self, name: str, **options: Any) -> Any:
+            # Splash 1.9.0 passes `block_size` (install/hub.py `Repository.open`).
             if "mmproj" not in Path(name).stem.lower():
-                return io.BufferedReader(super().open(name), BUFFER)
+                return io.BufferedReader(super().open(name, **options), BUFFER)
             self._require(name)
             with shared_lock:
                 if name not in shared:
                     shared[name] = SharedFile(
-                        lambda: io.BufferedReader(hub.Repository.open(self, name), BUFFER)
+                        lambda: io.BufferedReader(
+                            hub.Repository.open(self, name, **options), BUFFER
+                        )
                     )
             return io.BufferedReader(shared[name].reader(), BUFFER)
 

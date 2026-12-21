@@ -28,14 +28,11 @@ DENSE = "unsloth/Qwen3.8-27B-GGUF:UD-Q4_K_M"
 INKLING = "unsloth/Inkling-2-Mini-GGUF:UD-Q4_K_M"
 
 
-def test_release_is_1_8_0():
-    assert json.loads((PKG / "release.json").read_text())["version"] == "1.8.0"
-
-
 def test_qwen4_is_a_family_with_its_own_draft():
     families = importlib.import_module("install.families")
 
-    assert [f.name for f in families.FAMILIES] == [
+    # Muse-Glimmer-1.5-30B follows them from 1.9.0.
+    assert [f.name for f in families.FAMILIES][:7] == [
         "Qwen3.8-27B",
         "Qwen3.6-35B-A3B",
         "Qwen3.5-122B-A10B",

@@ -4,10 +4,9 @@ Parts of this folder come from Splash (https://github.com/incoai/splash), by inc
 licensed under the Apache License, Version 2.0. A copy of that license is in
 LICENSE.splash in this folder. Splash ships no NOTICE file.
 
-Copied unchanged from Splash 1.8.0:
+Copied unchanged from Splash 1.9.0:
   pkg/install/__init__.py
   pkg/install/clients.py
-  pkg/install/families.py
   pkg/server/__init__.py
   pkg/server/chat_format.py
   pkg/server/diagnostics.py
@@ -26,6 +25,7 @@ Copied unchanged from Splash 1.8.0:
 
 Derived from Splash and modified by the Splashboard authors (each file's opening
 docstring names its source):
+  pkg/install/families.py     from install/families.py
   pkg/install/launcher.py     from install/launcher.py
   pkg/install/models.py       from install/models.py
   pkg/install/upstream.py     from install/upstream.py

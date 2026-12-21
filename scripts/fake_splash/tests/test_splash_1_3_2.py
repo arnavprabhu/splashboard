@@ -308,13 +308,15 @@ class _GgufRepo:
         return {"text_config": {}}
 
 
-def test_ud_q8_k_xl_loads_and_only_a_whole_bf16_model_is_refused(monkeypatch, tmp_path):
+def test_ud_q8_k_xl_and_whole_bf16_load_and_only_f32_is_refused(monkeypatch, tmp_path):
+    # A whole BF16 or F16 GGUF loads from 1.9.0; F32 projections are refused.
     monkeypatch.setattr(upstream, "check_model", lambda *a, **k: "family")
-    names = ["Qwen3.8-27B-UD-Q8_K_XL.gguf", "Qwen3.8-27B-BF16.gguf", "Qwen3.8-27B-Q4_0.gguf"]
+    names = ["Qwen3.8-27B-UD-Q8_K_XL.gguf", "Qwen3.8-27B-BF16.gguf", "Qwen3.8-27B-F32.gguf"]
     target = upstream._gguf_target(_GgufRepo(names), "UD-Q8_K_XL", True, tmp_path)
     assert target.format == "gguf" and "target/Qwen3.8-27B-UD-Q8_K_XL.gguf" in target.files
-    with pytest.raises(models.ModelError, match=r"stores its weights unquantized \(BF16, F16"):
-        upstream._gguf_target(_GgufRepo(names), "BF16", True, tmp_path)
+    assert upstream._gguf_target(_GgufRepo(names), "BF16", True, tmp_path).format == "gguf"
+    with pytest.raises(models.ModelError, match=r"not F32: take the repository's BF16 variant"):
+        upstream._gguf_target(_GgufRepo(names), "F32", True, tmp_path)
 
 
 class _SafetensorsRepo:
@@ -373,7 +375,6 @@ def test_nvfp4_and_fp8_checkpoints_load(config, monkeypatch, tmp_path):
 @pytest.mark.parametrize(
     ("config", "message"),
     [
-        ({}, "or nvfp4), an NVFP4 or FP8 checkpoint of Model Optimizer or compressed-tensors, or a supported GGUF"),
         (
             {"quantization": {"bits": 4, "group_size": 32, "mode": "nvfp4"}},
             "quantization is nvfp4 4-bit in groups of 32",

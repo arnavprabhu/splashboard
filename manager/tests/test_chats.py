@@ -116,6 +116,15 @@ def test_attachments_upload_dedupe_download(client: TestClient, paths: Paths) ->
         headers={"Content-Type": "application/pdf"},
     )
     assert pdf.json()["kind"] == "pdf"
+    # MP4 and QuickTime clips, for a model whose tower takes video (Splash 1.9.0).
+    clip = client.post(
+        "/api/admin/chats/attachments",
+        content=b"\x00\x00\x00\x18ftypmp42",
+        headers={"Content-Type": "video/mp4"},
+    )
+    assert clip.json()["kind"] == "video" and clip.json()["file"].endswith(".mp4")
+    got = client.get(f"/api/admin/chats/{clip.json()['file']}")
+    assert got.headers["content-type"] == "video/mp4"
     refused = client.post(
         "/api/admin/chats/attachments", content=b"x", headers={"Content-Type": "text/plain"}
     )

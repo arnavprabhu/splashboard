@@ -2213,7 +2213,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "pdf";
+            kind: "image" | "pdf" | "video";
         };
         /**
          * AuthLink
@@ -2398,7 +2398,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
+            family: "Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B";
             /**
              * Format
              * @enum {string}
@@ -2447,7 +2447,7 @@ export interface components {
              * Family
              * @enum {string}
              */
-            family: "Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini";
+            family: "Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B";
             /** Label */
             label: string;
             /** Groups */
@@ -2506,7 +2506,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "pdf";
+            kind: "image" | "pdf" | "video";
             /** File */
             file: string;
             /** Name */
@@ -3127,7 +3127,7 @@ export interface components {
             support: "supported" | "untested" | "too_old" | "unknown";
             /**
              * Supported Range
-             * @default >=1.8.0 <1.9.0
+             * @default >=1.9.0 <1.10.0
              */
             supported_range: string;
             /** Banner */
@@ -3459,9 +3459,10 @@ export interface components {
             weights: "original" | "auto";
             /**
              * Ple File Cache
-             * @default false
+             * @default auto
+             * @enum {string}
              */
-            ple_file_cache: boolean;
+            ple_file_cache: "auto" | "on" | "off";
             /**
              * Cache History Spacing
              * @default 8K
@@ -3469,9 +3470,10 @@ export interface components {
             cache_history_spacing: string;
             /**
              * Strict Thinking
-             * @default false
+             * @default off
+             * @enum {string}
              */
-            strict_thinking: boolean;
+            strict_thinking: "off" | "auto" | "on";
             /**
              * Shutdown Timeout
              * @default 5
@@ -3528,6 +3530,11 @@ export interface components {
              */
             decode_share: number;
             /**
+             * Decode Gap
+             * @default 500
+             */
+            decode_gap: number;
+            /**
              * Gpu Share
              * @default 100
              */
@@ -3544,11 +3551,8 @@ export interface components {
             max_image_pixels: number;
             /** Request Timeout */
             request_timeout?: number | null;
-            /**
-             * Queue Size
-             * @default 32
-             */
-            queue_size: number;
+            /** Queue Size */
+            queue_size?: number | null;
             /** Default Reasoning Effort */
             default_reasoning_effort?: ("none" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max") | null;
             /** Thinking Token Budget */
@@ -3669,7 +3673,7 @@ export interface components {
              */
             kind: "model" | "draft";
             /** Family */
-            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B") | null;
         };
         /** ImportCandidates */
         ImportCandidates: {
@@ -3702,7 +3706,7 @@ export interface components {
              */
             badge: "compatible" | "text_only" | "incompatible" | "not_clef_accurate" | "checking";
             /** Family */
-            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B") | null;
             /** Format */
             format?: ("mlx" | "gguf" | "legacy") | null;
             /** Checkpoint */
@@ -3745,7 +3749,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B") | null;
             /**
              * Format
              * @enum {string}
@@ -4305,7 +4309,7 @@ export interface components {
             /** Variant */
             variant?: string | null;
             /** Family */
-            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini") | null;
+            family?: ("Qwen4-35B-A3B" | "Qwen3.8-27B" | "Qwen3.6-35B-A3B" | "Qwen3.5-122B-A10B" | "Qwen3.8-Flash-Next" | "Flint" | "Inkling-2-Mini" | "Muse-Glimmer-1.5-30B") | null;
             /**
              * Format
              * @enum {string}
@@ -4462,10 +4466,16 @@ export interface components {
              * @enum {string}
              */
             weights?: "original" | "auto";
-            /** Ple File Cache */
-            ple_file_cache?: boolean;
-            /** Strict Thinking */
-            strict_thinking?: boolean;
+            /**
+             * Ple File Cache
+             * @enum {string}
+             */
+            ple_file_cache?: "auto" | "on" | "off";
+            /**
+             * Strict Thinking
+             * @enum {string}
+             */
+            strict_thinking?: "off" | "auto" | "on";
             /** Draft Revision */
             draft_revision?: string | null;
             /** Loop Adapter */
@@ -8581,6 +8591,8 @@ export interface operations {
             content: {
                 "image/*": string;
                 "application/pdf": string;
+                "video/mp4": string;
+                "video/quicktime": string;
             };
         };
         responses: {
@@ -8673,6 +8685,8 @@ export interface operations {
             content: {
                 "image/*": string;
                 "application/pdf": string;
+                "video/mp4": string;
+                "video/quicktime": string;
             };
         };
         responses: {

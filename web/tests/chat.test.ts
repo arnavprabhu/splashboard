@@ -227,8 +227,8 @@ describe('models', () => {
       { id: 'u/B-GGUF:Q4', loaded: false, max_model_len: 262144 },
     ]);
     expect(rows).toEqual([
-      { id: 'mlx/A-4bit', active: true, context: 131072, estimated: false, vision: true, profiles: ['no-think'] },
-      { id: 'u/B-GGUF:Q4', active: false, context: 262144, estimated: true, vision: null, profiles: [] },
+      { id: 'mlx/A-4bit', active: true, context: 131072, estimated: false, vision: true, video: false, profiles: ['no-think'] },
+      { id: 'u/B-GGUF:Q4', active: false, context: 262144, estimated: true, vision: null, video: false, profiles: [] },
     ]);
   });
   it('builds request model ids', () => {

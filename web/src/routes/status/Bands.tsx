@@ -310,6 +310,7 @@ export function MemoryBand({ raw, stopped }: BandsProps) {
           : undefined,
     },
     weightsItem(raw),
+    { key: 'fits', label: t('bands.memory.fits'), value: typicalRequests(raw) },
   ];
   return (
     <Section label={t('bands.memory.label')} id="memory">
@@ -803,13 +804,38 @@ export function CacheBand({ raw, stopped }: BandsProps) {
 
 // ---------- Scheduler and admission ----------
 
+/** The share of GPU time the engine keeps (`gpu_share`, Splash 1.8.1): its percent and the
+ * pauses it has owed, accented below 100 so a slowed engine is easy to tell. */
+export function gpuShareItem(raw: unknown): KeyValueItem {
+  const percent = rawNum(raw, 'gpu_share.percent');
+  const paused = rawNum(raw, 'gpu_share.paused_ms');
+  return {
+    key: 'gpu_share',
+    label: t('bands.sched.gpu_share'),
+    value: percent === null ? null : `${percent}%`,
+    accent: percent !== null && percent < 100,
+    meta: paused === null || percent === 100 ? undefined : t('bands.sched.gpu_share_paused', { v: formatMs(paused) }),
+  };
+}
+
+/** How many requests the memory plan holds at once at 4K, 16K and 32K tokens of context
+ * (`memory_plan.budget.typical_requests`, Splash 1.9.0). Null before. */
+export function typicalRequests(raw: unknown): string | null {
+  const rows = rawGet(raw, 'memory_plan.budget.typical_requests');
+  if (!Array.isArray(rows) || !rows.length) return null;
+  return rows
+    .filter((r): r is { context_tokens: number; requests: number } => typeof r?.context_tokens === 'number' && typeof r?.requests === 'number')
+    .map((r) => t('bands.memory.fits_v', { k: Math.round(r.context_tokens / 1024), n: r.requests }))
+    .join(' · ');
+}
+
 export function SchedulerBand({ raw, stopped }: BandsProps) {
   if (stopped) return <Stopped label={t('bands.sched.label')} />;
   const n = (p: string) => count(rawNum(raw, p));
   const oldest = rawNum(raw, 'admission.oldest_wait_ms');
-  // Up to 8 requests decode at once since 1.7.1 (`--max-concurrent-requests`): Splash
+  // Up to 64 requests decode at once from 1.9.0 (`--max-concurrent-requests`): Splash
   // reports a count for every width it can use, and b1 to b4 always.
-  const widths = Array.from({ length: 8 }, (_, i) => `b${i + 1}` as const)
+  const widths = Array.from({ length: 64 }, (_, i) => `b${i + 1}` as const)
     .map((w) => [w, rawNum(raw, `scheduler.decode_batches_by_width.${w}`)] as const)
     .filter(([, v], i) => v !== null || i < 4);
   const maxWidth = Math.max(1, ...widths.map(([, v]) => v ?? 0));
@@ -875,6 +901,7 @@ export function SchedulerBand({ raw, stopped }: BandsProps) {
             ),
           },
           { key: 'loop', label: t('bands.sched.loop'), value: rawNum(raw, 'loop.max_tick_ms') === null ? null : t('bands.sched.loop_v', { v: formatMs(rawNum(raw, 'loop.max_tick_ms')) }) },
+          gpuShareItem(raw),
         ]}
       />
     </Section>

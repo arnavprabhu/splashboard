@@ -12,7 +12,6 @@ from typing import Any
 import pytest
 from fastapi import FastAPI
 
-from splash_gui.engine import discovery
 from splash_gui.engine.startup import classify_error
 from splash_gui.engine.supervisor import Supervisor, _Run
 from splash_gui.metrics.live import MetricsHub
@@ -31,14 +30,6 @@ from .test_proxy import h_ready  # noqa: F401  (fixture)
 QWEN4 = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
 QWEN4_MLX = "mlx-community/Qwen4-35B-A3B-4bit"
 FLINT = "unsloth/flint-GGUF:UD-Q4_K_XL"
-
-
-def test_the_supported_range_is_1_8() -> None:
-    assert discovery.SUPPORTED_RANGE == ">=1.8.0 <1.9.0"
-    assert discovery.support_for((1, 8, 0)) == "supported"
-    assert discovery.support_for((1, 8, 9)) == "supported"
-    assert discovery.support_for((1, 7, 3)) == "too_old"
-    assert discovery.support_for((1, 9, 0)) == "untested"
 
 
 # --- Qwen4-35B-A3B -----------------------------------------------------------------
@@ -116,7 +107,7 @@ def test_the_new_defaults_pass_no_flag(paths) -> None:
     "glob, flag, value",
     [
         ({"weights": "auto"}, "--weights", "auto"),
-        ({"ple_file_cache": True}, "--ple-file-cache", "on"),
+        ({"ple_file_cache": "on"}, "--ple-file-cache", "on"),
         ({"cache_history_spacing": "16K"}, "--cache-history-spacing", "16K"),
         ({"shutdown_timeout": "10s"}, "--shutdown-timeout", "10s"),
         ({"activations": "auto"}, "--activations", "auto"),
@@ -131,9 +122,10 @@ def test_a_global_setting_becomes_its_flag(
     assert spec.argv[spec.argv.index(flag) + 1] == value
 
 
-def test_strict_thinking_is_a_switch(paths) -> None:
-    spec = launch(paths, glob={"serve": {"strict_thinking": True}})
-    assert "--strict-thinking" in spec.argv
+def test_strict_thinking_reaches_the_engine(paths) -> None:
+    # A switch until 1.9.0, which takes auto, on or off.
+    spec = launch(paths, glob={"serve": {"strict_thinking": "on"}})
+    assert spec.argv[spec.argv.index("--strict-thinking") + 1] == "on"
 
 
 def test_per_model_options_reach_the_engine(paths) -> None:
@@ -199,7 +191,7 @@ def test_options_a_family_ignores_warn() -> None:
         {
             "version": SETTINGS_VERSION,
             "models": {
-                FLINT: {"serve": {"strict_thinking": True}},
+                FLINT: {"serve": {"strict_thinking": "on"}},
                 MLX: {"serve": {"loop_adapter": "owner/Looped-Adapter:mlx/default_t2"}},
             },
         }
@@ -248,7 +240,8 @@ def test_v5_lets_each_model_take_its_own_activations() -> None:
     assert data["version"] == SETTINGS_VERSION == 6
     serve = data["global"]["serve"]
     assert serve["activations"] == "default"
-    assert serve["weights"] == "auto" and serve["strict_thinking"] is True
+    # A bare --strict-thinking is on, a choice of three from 1.9.0.
+    assert serve["weights"] == "auto" and serve["strict_thinking"] == "on"
     assert [f["flag"] for f in data["global"]["engine"]["extra_flags"]] == ["--some-new-flag"]
     # A model's own auto was chosen, so it stays.
     assert data["models"][MLX]["serve"]["activations"] == "auto"

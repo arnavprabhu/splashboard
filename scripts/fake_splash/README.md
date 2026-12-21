@@ -1,11 +1,11 @@
 # Fake Splash engine
 
-A stdlib-only stand-in for Homebrew's `splash` 1.8.0 package. The
+A stdlib-only stand-in for Homebrew's `splash` 1.9.0 package. The
 manager, the web app's Playwright tests and local development use it in place
 of the real engine, so nothing needs a model, Metal or the network. It runs
 under any Python 3.12+, including Splash's bundled interpreter.
 
-Every engine fact it reproduces was checked against `./splash` at tag `1.8.0`.
+Every engine fact it reproduces was checked against `./splash` at tag `1.9.0`.
 Comments in `pkg/server/fake_engine.py` and `fake_server.py` give the source
 file and line for each output string.
 
@@ -17,12 +17,12 @@ pkg/                     laid out like $(brew --prefix)/opt/splash (bin/) and it
 ├── libexec -> .         so pkg/ also works as an opt/splash prefix
 ├── python/bin/python3   runs $FAKE_SPLASH_PYTHON, else the first Python ≥ 3.12 on PATH
 ├── engine/splash        answers `device-check` only (FAKE_SPLASH_DEVICE_CHECK=fail refuses the Mac)
-├── release.json         {"version": "1.8.0", ...}
+├── release.json         {"version": "1.9.0", ...}
 ├── install/
 │   ├── launcher.py      `splash --version | serve | claude|opencode|codex|hermes|pi [--port PORT] [-- ARGS]`
 │   ├── models.py        fake installer, same CLI as the real install/models.py
 │   ├── paths.py         DATA from SPLASH_GUI_FAKE_DATA (never ~/Library/Application Support/Splash)
-│   ├── families.py      verbatim copy (names, draft repos, chat formats, sampling and vision, 1.8.0)
+│   ├── families.py      derived copy (names, draft repos, chat formats, sampling, vision and video, 1.9.0)
 │   ├── clients.py       verbatim copy: the coding-client configurator `splash launch` uses (Hermes needs PyYAML in the interpreter to write its profile; `--print` does not)
 │   ├── signatures.py    each family's config fields; stands in for the engine's model-check
 │   └── upstream.py      inspect_target/check_model stand-in for the compatibility helper
@@ -44,7 +44,7 @@ tests/                   the fake's own tests
 
 ```sh
 export SPLASH_GUI_FAKE_DATA=/tmp/fake-splash HF_HUB_CACHE=/tmp/fake-splash/models
-scripts/fake_splash/pkg/bin/splash --version          # Splash 1.8.0
+scripts/fake_splash/pkg/bin/splash --version          # Splash 1.9.0
 scripts/fake_splash/pkg/bin/splash serve --model unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q4_K_M --port 8001 --no-webui
 curl -s localhost:8001/v1/chat/completions -H 'content-type: application/json' \
   -d '{"messages":[{"role":"user","content":"hi"}],"stream":true}'
@@ -226,3 +226,5 @@ blob stays.
 - Qwen4-35B-A3B (1.8.0) has invented weights (21,000 MiB with a 760 MiB draft) and its real KV geometry (10 full-attention layers of 2 KV heads over 256). It is served as Flash-Next is (block-sparse KV that can spill to the SSD cache, streamed experts, an 11.5 GB PLE table), up to its native 1,048,576 tokens without YaRN; the other Qwen families stop at 1,010,000. `--kv-format nvfp4` loads only for it, and any other family's start is refused with the engine's words. Its default activations are BF16, as Inkling's are; `identity.cache.activations` reports what runs.
 - 1.8.0's other options parse and reach `/status` where they show: `--weights`, `--ple-file-cache`, `--cache-history-spacing`, `--strict-thinking` and `--loop-adapter` change nothing else, and `--draft-revision` is accepted but the fake Hub keeps one revision of each draft. `--shutdown-timeout` drains as the real server does: the first SIGINT prints `Stopping · running requests get up to N s to finish…`, answers new and waiting requests with 503 `server_shutdown`, and lets running ones finish; `0` stops at once.
 - Usage reports `reuse_end` and `reuse_end_tokens` (`nothing_matched` or `prefix_end`), and `/status` the new cache, disk, admission, budget and request counters with plausible values; `kv.window` has 1.8.0's shape, without `--kv-window-trim`'s Full and Slim pages. The fake upstream skips MTP heads and importance matrices (1.7.6) but still selects GGUFs as 1.6.0 did otherwise.
+- Muse-Glimmer-1.5-30B (1.9.0) has invented weights (18,000 MiB with a 900 MiB draft) and its real KV geometry: 52 layers of 2 KV heads over 128, 39 of them sliding over 2,048 tokens, served up to its native 1,048,576 tokens without YaRN. It is dense (the Neural Engine split applies), its activations default to BF16, its lane state is 47 MiB, and `/v1/models` lists low, medium, high and xhigh efforts. `families.py` is a derived copy for it: the real one imports the video module and the GGUF projector constants, which the fake leaves out.
+- 1.8.1 to 1.9.0's options parse as Splash's do: `--gpu-share` (and `POST /v1/gpu-share`, which changes it while serving and shows in `/status` `gpu_share`), `--decode-gap` (`scheduler.decode_gap_target_ms`), up to 64 `--max-concurrent-requests`, an auto `--queue-size` (twice the lanes, at least 32) and three-way `--ple-file-cache` and `--strict-thinking`. `/status` has 1.9.0's new fields (`gpu_share`, `memory_plan.budget.typical_requests`, `context_bounds.asked`, `images.pixels_requested`, `warmup.prepared_steps`, `step_residual_ms`, `scheduler.prefill_unit_causes`, the streamed table's stages and file cache) with plausible values.

@@ -38,14 +38,20 @@ FAMILY_DRAFT_BYTES: dict[str, int] = {
     "Inkling-2-Mini": 990_000_000,
     # incoai/Qwen4-35B-A3B-DFlash2's model.safetensors, 0.79 GB (Hub, 2026-12-12).
     "Qwen4-35B-A3B": 790_326_328,
+    # meta-models/Muse-Glimmer-1.5-30B-assistant's model.safetensors, BF16, 5.54 GB
+    # (Hub, 2026-12-20).
+    "Muse-Glimmer-1.5-30B": 5_544_328_424,
 }
 # Families whose models have no vision tower: they serve text only, whatever
 # their repository holds (splash/install/families.py `vision`, 1.4.1).
 TEXT_ONLY_FAMILIES = frozenset({"Flint"})
+# Families whose vision tower takes video clips too (install/families.py `video_format`,
+# Splash 1.9.0): Muse Glimmer, in Chat Completions.
+VIDEO_FAMILIES = frozenset({"Muse-Glimmer-1.5-30B"})
 # The families whose feed-forward is one block (no experts): only they prefill long
 # prompts on the Neural Engine, so `--disable-ane` and `--recalibrate-ane` speak of them
 # (serve_options.py `needs="dense_ffn"`).
-DENSE_FAMILIES = frozenset({"Qwen3.8-27B"})
+DENSE_FAMILIES = frozenset({"Qwen3.8-27B", "Muse-Glimmer-1.5-30B"})
 
 # The context each family serves at most (ModelDescriptor.mm servedFor, which refuses
 # more: "F serves at most N tokens of context"): the native 256K window, stretched by
@@ -53,7 +59,8 @@ DENSE_FAMILIES = frozenset({"Qwen3.8-27B"})
 # layers have no RoPE to stretch, so its window is all it serves (Flint.hpp).
 # Inkling-2-Mini is served up to 1,010,000, below its own 1,048,576 window
 # (Inkling2Loop.hpp `nativeContextTokens`), and Qwen4-35B-A3B serves its whole native
-# window of 1,048,576 without YaRN (Qwen4Exp.hpp kQwen4_35BLayout, Splash 1.7.6).
+# window of 1,048,576 without YaRN (Qwen4Exp.hpp kQwen4_35BLayout, Splash 1.7.6), as
+# does Muse-Glimmer-1.5-30B, whose full layers have no RoPE (Splash 1.9.0).
 YARN_CONTEXT_TOKENS = 1_010_000
 FAMILY_MAX_CONTEXT: dict[str, int] = {
     "Qwen3.8-27B": YARN_CONTEXT_TOKENS,
@@ -63,6 +70,7 @@ FAMILY_MAX_CONTEXT: dict[str, int] = {
     "Inkling-2-Mini": YARN_CONTEXT_TOKENS,
     "Flint": 262_144,
     "Qwen4-35B-A3B": 1_048_576,
+    "Muse-Glimmer-1.5-30B": 1_048_576,
 }
 VISION_BYTES = int(0.9 * GIB)
 KV_RUNWAY_BYTES = int(0.5 * GIB)
@@ -100,6 +108,24 @@ SEED: list[tuple[str, str, str, str, str | None]] = [
         "ggml-org/Qwen4-35B-A3B-GGUF",
         "gguf",
         "ggml-org's Q4_K_M, Q6_K and Q8_0, with vision.",
+        None,
+    ),
+    # Muse-Glimmer-1.5-30B (Splash 1.9.0): dense, 1,048,576 tokens, images and video.
+    # Its publisher's INT4 GGUF is Splash's suggestion from 36 GB (suggested-models.tsv);
+    # sizes checked on the Hub on 2026-12-20.
+    (
+        "Muse-Glimmer-1.5-30B",
+        "meta-models/Muse-Glimmer-1.5-30B-GGUF",
+        "gguf",
+        "Dense, with a 1M-token context, images and video clips in Chat. INT4-Q4_K, "
+        "about 23 GB with its projector and its publisher's 5.5 GB draft.",
+        "Up to 142 tok/s decode on a 32-core M5 Max (Splash 1.9.0 notes)",
+    ),
+    (
+        "Muse-Glimmer-1.5-30B",
+        "mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit",
+        "mlx",
+        "MLX 4-bit with its vision tower, about 19.5 GB of weights.",
         None,
     ),
     (
@@ -267,6 +293,8 @@ DRAFT_REPOS: dict[str, str] = {
     # RadixArk/Qwen4-35B-A3B-Dflash2 until 1.8.0, which a start without the Hub still
     # takes from the cache (install/families.py `former_drafts`).
     "Qwen4-35B-A3B": "incoai/Qwen4-35B-A3B-DFlash2",
+    # Its publisher's own draft (install/families.py, 1.9.0).
+    "Muse-Glimmer-1.5-30B": "meta-models/Muse-Glimmer-1.5-30B-assistant",
 }
 # A family without a released draft (Splash's `draft_repo` is None) needs one named
 # in the model's settings; Splash refuses to install it otherwise.
@@ -283,6 +311,7 @@ FAMILY_LABELS: dict[str, str] = {
     "Flint": "Flint MoE",
     "Inkling-2-Mini": "Inkling-2-Mini MoE",
     "Qwen4-35B-A3B": "Qwen4-35B-A3B MoE",
+    "Muse-Glimmer-1.5-30B": "Muse-Glimmer-1.5-30B dense",
 }
 
 _SHARD = re.compile(r"-\d{5}-of-\d{5}$")
@@ -300,14 +329,13 @@ _BITS = re.compile(r"(?:I?Q|PQ)(\d)", re.I)
 # MXFP4 and NVFP4 (llama.cpp's MXFP4_MOE, NVFP4) are 4-bit formats.
 _FP4 = re.compile(r"(?:MX|NV)FP4", re.I)
 # Variants Splash cannot load, known from the name before `/inspect` reads headers.
-# Splash loads BF16 and F16 tensors inside a quantized GGUF (UD-Q8_K_XL's
-# among them) but refuses a whole unquantized model, one that holds more of its
-# values in BF16, F16 or F32 tensors than in quantized ones (install/gguf.py
-# `require_quantized`), which is what a BF16, F16 or F32 variant is.
-WHOLE_UNQUANTIZED = (
-    "Splash loads quantized GGUFs, not whole BF16, F16 or F32 models; choose a quantized variant"
-)
-UNLOADABLE = dict.fromkeys(("BF16", "F16", "F32"), WHOLE_UNQUANTIZED)
+# From 1.9.0 a whole BF16 or F16 GGUF is a target like any other (splash/docs/models.md,
+# 16-bit weights), but F32 projections, experts and heads are a type its image does not
+# hold: the model check refuses them and names the repository's BF16 variant
+# (runtime/model/GgufImage.cpp `refusal`). Before 1.9.0 every whole BF16, F16 or F32
+# model was refused (install/gguf.py `require_quantized`).
+WHOLE_UNQUANTIZED = "Splash loads BF16, F16 and quantized GGUFs, not F32; choose the BF16 variant"
+UNLOADABLE = {"F32": WHOLE_UNQUANTIZED}
 # A llama.cpp importance matrix (`imatrix*.gguf`) is calibration data, not a model.
 # Splash's own check of unsloth/Qwen3.8-27B-GGUF's `imatrix_unsloth.gguf` says this
 # (install/gguf.py via the compatibility helper, run 2026-10-04).
@@ -338,13 +366,14 @@ def is_mtp_head(filename: str) -> bool:
 
 
 def is_companion(filename: str) -> bool:
-    """A GGUF published beside a model rather than a model: an MTP head or an
-    importance matrix (`imatrix*.gguf`, `*-imatrix.gguf`, `*.imatrix.gguf`), which from
-    Splash 1.7.6 is never a GGUF target (install/upstream.py `companion_named`)."""
+    """A GGUF published beside a model rather than a model: an MTP head, a DFlash
+    draft (`dflash-*.gguf`, Splash 1.9.0) or an importance matrix (`imatrix*.gguf`,
+    `*-imatrix.gguf`, `*.imatrix.gguf`), which from Splash 1.7.6 is never a GGUF target
+    (install/upstream.py `companion_named`)."""
     stem = Path(filename).stem.lower()
     return (
         is_mtp_head(filename)
-        or stem.startswith(("mtp-", "imatrix"))
+        or stem.startswith(("mtp-", "dflash-", "imatrix"))
         or stem.endswith((".imatrix", "-imatrix"))
     )
 
@@ -447,6 +476,8 @@ def family_guess(repo_id: str) -> str | None:
         return "Qwen3.8-Flash-Next"
     if "qwen4" in name:
         return "Qwen4-35B-A3B"
+    if "muse-glimmer" in name:
+        return "Muse-Glimmer-1.5-30B"
     if "flint" in name:
         return "Flint"
     if "inkling" in name:
@@ -478,6 +509,9 @@ KV_GEOMETRY: dict[str, tuple[int, int, int]] = {
     # 40 layers, a full-attention one in four, 2 KV heads of 256 (Qwen4Exp.hpp
     # kQwen4_35BLayout).
     "Qwen4-35B-A3B": (10, 2, 256),
+    # Muse-Glimmer-1.5-30B: 13 of its 52 layers attend over every token, 2 KV heads of
+    # 128 (6,864 bytes a token in INT8, splash/docs/server.md).
+    "Muse-Glimmer-1.5-30B": (13, 2, 128),
 }
 # Flint's 35 sliding-window layers: a page every window has passed gives up their K/V
 # (splash/DEVELOPMENT.md "Sliding windows", 1.4.1), so a request keeps them only for
@@ -488,6 +522,9 @@ KV_GEOMETRY: dict[str, tuple[int, int, int]] = {
 WINDOWED_KV: dict[str, tuple[int, int]] = {
     "Flint": (35, (16 + 64 + 1) * 32),
     "Inkling-2-Mini": (40, 1023),
+    # Muse Glimmer's 39 sliding layers over 2,048 keys: a lane keeps the window's 64
+    # pages, a command's 64 and one more, 85 MB in INT8 (splash/docs/server.md, 1.9.0).
+    "Muse-Glimmer-1.5-30B": (39, (64 + 64 + 1) * 32),
 }
 # Flash-Next's KV pages also hold its sparse attention indexer's pooled keys: 128
 # values in bf16 per block of 4 tokens in each attention layer, 64 bytes a token a
@@ -543,6 +580,8 @@ STATE_STAGING_BYTES: dict[str, int] = {
     # 147,456 bytes) and its indexer's pending keys (10 layers × 3 × 128 × 2, 7,680)
     # (QwenHybridLayout.hpp `gdnStateLayout`, `pleHistoryBytes`, `indexerPendingBytes`).
     "Qwen4-35B-A3B": 64 * 1024**2 + 155_136,
+    # No recurrent state: a lane's is 47 MiB (splash/docs/server.md, 1.9.0).
+    "Muse-Glimmer-1.5-30B": 47 * 1024**2,
 }
 
 
@@ -812,6 +851,8 @@ def gguf_variants(repo_id: str, files: dict[str, int | None]) -> list[Variant]:
 # last, whose values preparation rounds to BF16.
 PROJECTOR_KINDS: dict[str, tuple[str, ...]] = {
     "Inkling-2-Mini": ("BF16", "F32", "F16", "Q8_0"),
+    # Muse Glimmer's (1.9.0) also Q4_1, as its publisher's INT4 projector is.
+    "Muse-Glimmer-1.5-30B": ("BF16", "F32", "F16", "Q8_0", "Q4_1"),
 }
 DEFAULT_PROJECTOR_KINDS: tuple[str, ...] = ("BF16", "F32", "F16")
 
@@ -828,6 +869,10 @@ def projector(files: dict[str, int | None], family: str | None = None) -> str | 
         )
         if hit:
             return hit
+    if family in PROJECTOR_KINDS and len(names) == 1:
+        # A projector named without its type, as Muse Glimmer's publisher names its
+        # INT4 one (`mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`): Splash reads the header.
+        return names[0]
     return None
 
 

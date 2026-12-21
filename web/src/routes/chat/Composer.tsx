@@ -11,7 +11,9 @@ import { DEFAULT_MAX_IMAGE_PIXELS, attachmentError, countPdfPages } from './logi
 import { newId } from './tree';
 import type { DraftAttachment } from './types';
 
-const ACCEPT = 'image/png,image/jpeg,image/webp,image/gif,application/pdf';
+const IMAGES = 'image/png,image/jpeg,image/webp,image/gif,application/pdf';
+// MP4 and QuickTime clips, for a model whose tower takes video (Splash 1.9.0).
+const VIDEOS = 'video/mp4,video/quicktime';
 
 function readDataUrl(file: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -32,12 +34,12 @@ function imagePixels(url: string): Promise<number | null> {
 }
 
 export async function toDraft(file: File, maxPixels = DEFAULT_MAX_IMAGE_PIXELS): Promise<DraftAttachment> {
-  const kind = file.type === 'application/pdf' ? 'pdf' : 'image';
+  const kind = file.type === 'application/pdf' ? 'pdf' : file.type.startsWith('video/') ? 'video' : 'image';
   const dataUrl = await readDataUrl(file);
   let pages: number | null = null;
   let resize = false;
   if (kind === 'pdf') pages = countPdfPages(new Uint8Array(await file.arrayBuffer()));
-  else {
+  else if (kind === 'image') {
     const px = await imagePixels(dataUrl);
     resize = px !== null && px > maxPixels;
   }
@@ -55,6 +57,8 @@ export interface ComposerProps {
   blocked: string | null;
   /** Vision state of the selected model: false = language-only. */
   vision: boolean | null;
+  /** Whether the selected model takes video clips. */
+  video?: boolean;
   editing: boolean;
   disabled?: boolean;
   onSend: () => void;
@@ -73,6 +77,7 @@ export function Composer(p: ComposerProps) {
   const hasContent = p.value.trim().length > 0 || p.attachments.length > 0;
   const canSend = hasContent && !p.blocked && !limit && !p.disabled;
   const used = p.attachments.reduce((n, a) => n + a.bytes, 0);
+  const accept = p.video ? `${IMAGES},${VIDEOS}` : IMAGES;
 
   useEffect(() => {
     const el = area.current;
@@ -85,7 +90,11 @@ export function Composer(p: ComposerProps) {
   async function add(files: File[]) {
     const out: DraftAttachment[] = [];
     for (const f of files) {
-      if (!ACCEPT.split(',').includes(f.type)) {
+      if (VIDEOS.split(',').includes(f.type) && !p.video) {
+        p.onNotice(t('chat.composer.no_video', { name: f.name }));
+        continue;
+      }
+      if (!accept.split(',').includes(f.type)) {
         p.onNotice(t('chat.composer.unsupported_file', { name: f.name }));
         continue;
       }
@@ -155,7 +164,7 @@ export function Composer(p: ComposerProps) {
           ref={file}
           type="file"
           multiple
-          accept={ACCEPT}
+          accept={accept}
           class="visually-hidden"
           tabIndex={-1}
           aria-hidden="true"

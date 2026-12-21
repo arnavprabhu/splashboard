@@ -66,10 +66,15 @@ def test_mlx_quantizations_splash_1_3_1_loads(quantization, monkeypatch, tmp_pat
     upstream._mlx_target(Repo(quantization), False, tmp_path)
 
 
+def test_an_unquantized_checkpoint_loads_from_1_9_0(monkeypatch, tmp_path):
+    # Refused until 1.9.0, which loads a release's BF16 or F16 weights as 16-bit weights.
+    monkeypatch.setattr(upstream, "check_model", lambda *a, **k: "family")
+    upstream._mlx_target(Repo(None), False, tmp_path)
+
+
 @pytest.mark.parametrize(
     ("quantization", "message"),
     [
-        (None, "this model requires an MLX checkpoint (affine 2, 3, 4, 5, 6 or 8 bits"),
         ({"bits": 7, "group_size": 64}, "quantization is affine 7-bit in groups of 64; MLX weights load as"),
         ({"bits": 4, "group_size": 16}, "quantization is affine 4-bit in groups of 16;"),
         ({"bits": 4, "group_size": 64, "mode": "mxfp4"}, "quantization is mxfp4 4-bit in groups of 64;"),

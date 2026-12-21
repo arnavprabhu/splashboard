@@ -44,11 +44,14 @@ ENTRY_POINT_MARKER = "from splash_gui.cli import"
 # `--draft-revision`, `--cache-history-spacing`, `--strict-thinking`, `--loop-adapter`,
 # `--ple-file-cache` and 4-bit KV, give `--thinking-token-budget` to Inkling 2 and
 # Flint, default Inkling 2's and Qwen4's activations to bf16, drop `kv.window.trim`
-# and its page counts from /status, and change the installer's helpers again.
-SUPPORTED_MIN = (1, 8, 0)
-SUPPORTED_BELOW = (1, 9, 0)
-SUPPORTED_RANGE = ">=1.8.0 <1.9.0"
-# The lowest supported version as people read it, "1.8.0".
+# and its page counts from /status, and change the installer's helpers again. 1.8.1
+# to 1.9.0 add `--gpu-share` and `POST /v1/gpu-share`, `--lora`, `--decode-gap`,
+# Muse-Glimmer-1.5-30B (video in Chat Completions), up to 64 requests at once, an
+# auto `--queue-size` and three-way `--ple-file-cache` and `--strict-thinking`.
+SUPPORTED_MIN = (1, 9, 0)
+SUPPORTED_BELOW = (1, 10, 0)
+SUPPORTED_RANGE = ">=1.9.0 <1.10.0"
+# The lowest supported version as people read it, "1.9.0".
 SUPPORTED_MIN_TEXT = ".".join(map(str, SUPPORTED_MIN))
 BREW_TIMEOUT_S = 10
 VERSION_TIMEOUT_S = 15

@@ -42,9 +42,14 @@ IMAGE_TYPES = {
     "image/bmp": "bmp",
     "image/tiff": "tiff",
 }
-MEDIA_TYPES = {v: k for k, v in IMAGE_TYPES.items() if k != "image/jpg"} | {
-    "pdf": "application/pdf"
-}
+# Video clips a model with a video tower takes in Chat Completions (Splash 1.9.0's
+# Muse Glimmer: MP4 or QuickTime up to 64 MiB).
+VIDEO_TYPES = {"video/mp4": "mp4", "video/quicktime": "mov"}
+MEDIA_TYPES = (
+    {v: k for k, v in IMAGE_TYPES.items() if k != "image/jpg"}
+    | {"pdf": "application/pdf"}
+    | {v: k for k, v in VIDEO_TYPES.items()}
+)
 
 
 def now_iso() -> str:
@@ -303,8 +308,14 @@ class ChatStore:
             ext, kind = IMAGE_TYPES[media], "image"
         elif media.startswith("image/"):
             ext, kind = re.sub(r"[^a-z0-9]", "", media.split("/", 1)[1])[:8] or "img", "image"
+        elif media in VIDEO_TYPES:
+            ext, kind = VIDEO_TYPES[media], "video"
         else:
-            raise ApiError(415, "attachments must be images or PDFs", "unsupported_media_type")
+            raise ApiError(
+                415,
+                "attachments must be images, PDFs or MP4 or QuickTime videos",
+                "unsupported_media_type",
+            )
         if len(data) > MAX_ATTACHMENT_BYTES:
             raise ApiError(413, "attachments are limited to 64 MiB", "attachment_too_large")
         if not data:

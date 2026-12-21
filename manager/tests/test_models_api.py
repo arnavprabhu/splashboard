@@ -95,6 +95,8 @@ def test_catalog_lists_no_splash_packages(hub_harness) -> None:
         "Qwen3.8-Flash-Next": ["mlx", "gguf"],
         # Inkling-2-Mini loads from a GGUF or an MLX conversion.
         "Inkling-2-Mini": ["mlx", "gguf"],
+        # Muse-Glimmer-1.5-30B (Splash 1.9.0) too.
+        "Muse-Glimmer-1.5-30B": ["mlx", "gguf"],
     }
 
 
@@ -173,7 +175,9 @@ def test_variant_pick_and_fit_rules() -> None:
     merged = {**files, "Qwen3.8-27B-Q8_0.gguf": 30 * GIB}
     whole = {v.name: v for v in cat.gguf_variants("unsloth/Qwen3.8-27B-GGUF", merged)}
     assert whole["Q8_0"].files == ["Qwen3.8-27B-Q8_0.gguf"] and whole["Q8_0"].size == 30 * GIB
-    assert by["BF16"].unloadable == cat.WHOLE_UNQUANTIZED and not by["UD-Q4_K_M"].unloadable
+    # A whole BF16 GGUF loads from Splash 1.9.0; only F32 is refused by name.
+    assert not by["BF16"].unloadable and not by["UD-Q4_K_M"].unloadable
+    assert cat.unloadable_reason("F32") == cat.WHOLE_UNQUANTIZED
     assert cat.projector(files) == "mmproj-BF16.gguf", "BF16 preferred, F16 refused"
     big = cat.pick_variant(variants, 64 * GIB, True)
     small = cat.pick_variant(variants, 24 * GIB, True)
@@ -451,7 +455,9 @@ def test_quality_tiers_follow_the_bit_width_and_dash_what_splash_cannot_load() -
     assert cat.quality_tier("UD-Q5_K_XL") == "Higher"
     assert cat.quality_tier("Q8_0") == "Highest"
     assert cat.quality_tier("UD-Q8_K_XL") == "Highest"
-    assert cat.quality_tier("BF16") is None
+    # A whole BF16 GGUF loads from Splash 1.9.0; F32 doesn't.
+    assert cat.quality_tier("BF16") == "Highest"
+    assert cat.quality_tier("F32") is None
     # MXFP4 and NVFP4 GGUFs are 4-bit.
     assert cat.quality_tier("MXFP4_MOE") == "Balanced"
     assert cat.quality_tier("NVFP4") == "Balanced"
@@ -484,7 +490,7 @@ def test_catalog_variants_carry_what_splash_cannot_load() -> None:
         "prism-ml/Ternary-Bonsai-2-27B-gguf", "gguf", _Info(BONSAI_GGUF), 64 * GIB
     )
     f16 = next(v for v in bonsai["variants"] if v["name"] == "F16")
-    assert f16["loadable"] is False and f16["reason"] == cat.WHOLE_UNQUANTIZED
+    assert f16["loadable"] is None, "a whole F16 GGUF loads from Splash 1.9.0"
 
 
 def test_language_only_selection_drops_prism_s_projector() -> None:

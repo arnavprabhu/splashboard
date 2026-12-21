@@ -129,8 +129,8 @@ def serve_flags(
         ]
     if serve.thinking_end_text is not None:
         argv += _opt("--thinking-end-text", p.check_thinking_end_text(serve.thinking_end_text))
-    if serve.strict_thinking:
-        argv.append("--strict-thinking")
+    if p.parse_strict_thinking(serve.strict_thinking) != "off":
+        argv += ["--strict-thinking", serve.strict_thinking]
     if p.parse_kv_format(serve.kv_format) != "int8":
         argv += ["--kv-format", serve.kv_format]
     if p.parse_state_format(serve.state_format) != "fp32":
@@ -142,8 +142,8 @@ def serve_flags(
         argv += ["--activations", p.parse_activations(serve.activations)]
     if p.parse_weights(serve.weights) != "original":
         argv += ["--weights", serve.weights]
-    if serve.ple_file_cache:
-        argv += ["--ple-file-cache", "on"]
+    if p.parse_ple_file_cache(serve.ple_file_cache) != "auto":
+        argv += ["--ple-file-cache", serve.ple_file_cache]
     if serve.loop_adapter:
         argv += _opt("--loop-adapter", p.parse_loop_adapter(serve.loop_adapter))
     if serve.lora:
@@ -173,6 +173,8 @@ def serve_flags(
         argv += ["--max-context", serve.max_context.strip()]
     if p.parse_decode_share(repr(serve.decode_share)) != p.DEFAULT_DECODE_SHARE:
         argv += ["--decode-share", _number(serve.decode_share)]
+    if p.parse_decode_gap(str(serve.decode_gap)) != p.DEFAULT_DECODE_GAP_MS:
+        argv += ["--decode-gap", str(serve.decode_gap)]
     if p.parse_gpu_share(str(serve.gpu_share)) != p.DEFAULT_GPU_SHARE:
         argv += ["--gpu-share", str(serve.gpu_share)]
     if p.parse_request_size(serve.max_request_size) != p.DEFAULT_MAX_REQUEST_BYTES:
@@ -181,8 +183,8 @@ def serve_flags(
         argv += ["--max-image-pixels", str(serve.max_image_pixels)]
     if serve.request_timeout is not None:
         argv += ["--request-timeout", _number(p.parse_request_timeout(repr(serve.request_timeout)))]
-    if p.parse_queue_size(str(serve.queue_size)) != p.DEFAULT_QUEUE_SIZE:
-        argv += ["--queue-size", str(serve.queue_size)]
+    if serve.queue_size is not None:
+        argv += ["--queue-size", str(p.parse_queue_size(str(serve.queue_size)))]
     requests = p.parse_concurrent_requests(str(serve.max_concurrent_requests))
     if requests != p.DEFAULT_CONCURRENT_REQUESTS:
         argv += ["--max-concurrent-requests", str(requests)]

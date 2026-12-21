@@ -382,8 +382,8 @@ export function SettingField(props: SettingFieldProps) {
               value={typeof shown === 'number' ? shown : null}
               min={field.min ?? undefined}
               max={field.max ?? undefined}
-              step={field.key === 'serve.decode_share' ? 0.1 : field.key === 'serve.thinking_token_budget' || field.key === 'serve.gpu_share' ? 1 : 'any'}
-              placeholder={field.key === 'serve.thinking_token_budget' ? t('settings.thinking_budget.none') : undefined}
+              step={field.key === 'serve.decode_share' ? 0.1 : field.key === 'serve.thinking_token_budget' || field.key === 'serve.gpu_share' || field.key === 'serve.decode_gap' ? 1 : 'any'}
+              placeholder={field.key === 'serve.thinking_token_budget' ? t('settings.thinking_budget.none') : field.key === 'serve.queue_size' ? t('settings.queue_size.auto') : undefined}
               invalid={errors.length > 0}
               onChange={(v) => set(v)}
             />

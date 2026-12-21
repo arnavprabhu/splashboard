@@ -475,7 +475,13 @@ export default function ChatPage({ params }: { params?: { cid?: string } }) {
           url = await blobToDataUrl(await res.blob());
           dataUrls.current.set(a.file, url);
         }
-        parts.push(a.kind === "image" ? { type: "image_url", image_url: { url } } : { type: "file", file: { filename: a.name ?? "document.pdf", file_data: url } });
+        parts.push(
+          a.kind === "image"
+            ? { type: "image_url", image_url: { url } }
+            : a.kind === "video"
+              ? { type: "video_url", video_url: { url } }
+              : { type: "file", file: { filename: a.name ?? "document.pdf", file_data: url } },
+        );
       }
       out.push({ role: m.role, content: parts });
     }
@@ -1314,6 +1320,7 @@ export default function ChatPage({ params }: { params?: { cid?: string } }) {
                 streaming={busy}
                 blocked={blocked}
                 vision={row?.vision ?? null}
+                video={row?.video ?? false}
                 editing={!!editing}
                 disabled={noModels}
                 onSend={() => void send()}

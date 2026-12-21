@@ -49,11 +49,11 @@ test('By ID: the recommended variant’s verdict shows first, the others fill in
     await expect(page.getByText('Compatible', { exact: true }).first()).toBeVisible();
     await expect(page.getByRole('radio', { name: 'UD-Q4_K_M' })).toBeChecked();
 
-    // Then every row has its verdict: the whole-BF16 model refused (UD-Q8_K_XL loads since Splash
+    // Then every row has its verdict: whole-BF16 loads from Splash 1.9.0 (UD-Q8_K_XL since Splash
     // 1.3.2), no "Checking…". The importance matrix is not a variant at all from Splash 1.7.6.
     await expect(table.getByTestId('variant-checking')).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByTestId('inspect-progress')).toHaveCount(0);
-    await expect(row('BF16')).toContainText('Unsupported');
+    await expect(row('BF16')).not.toContainText('Unsupported');
     await expect(row('UD-Q8_K_XL')).not.toContainText('Unsupported');
     await expect(row('imatrix_unsloth')).toHaveCount(0);
     await expect(row('Q8_0')).not.toContainText('Checking');
@@ -85,7 +85,7 @@ test('detail sheet: the variant table fills in, the likely pick first', async ({
     await expect(sheet.getByTestId('drawer-download')).toHaveText(/UD-Q4_K_M/);
     await expect(sheet.getByTestId('drawer-download')).toBeEnabled();
     await expect(table.getByTestId('variant-checking')).toHaveCount(0, { timeout: 30_000 });
-    await expect(row('BF16')).toContainText('Unsupported');
+    await expect(row('BF16')).not.toContainText('Unsupported');
     await expect(row('Q4_0').getByRole('button', { name: 'Download Q4_0' })).toBeVisible();
   } finally {
     await manager.stop();

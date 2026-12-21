@@ -62,9 +62,12 @@ _CHECKPOINT_QUANTIZATION = re.compile(
     re.IGNORECASE,
 )
 _GGUF_UNQUANTIZED = re.compile(
-    # "stores its weights unquantized" from Splash 1.6.0 (install/gguf.py
-    # `require_quantized`); "every projection and expert" before.
-    r"stores (?:every projection and expert|its weights) unquantized \(bf16, f16 or f32\)",
+    # From Splash 1.9.0 only F32 is refused, in the engine's model check
+    # (runtime/model/GgufImage.cpp `refusal`); "stores its weights unquantized" from
+    # 1.6.0 to 1.8.x (install/gguf.py `require_quantized`); "every projection and
+    # expert" before.
+    r"not f32: take the repository's bf16 variant"
+    r"|stores (?:every projection and expert|its weights) unquantized \(bf16, f16 or f32\)",
     re.IGNORECASE,
 )
 

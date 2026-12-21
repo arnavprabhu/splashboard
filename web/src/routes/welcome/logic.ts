@@ -88,7 +88,7 @@ export function brewStatus(brew: BrewInfo | null): CheckStatus {
 
 /** The lowest supported Splash version from the manager's `supported_range` (">=1.8.0 <1.9.0" → "1.8.0"). */
 export function minimumEngine(range: string | null | undefined): string {
-  return /^\s*>=\s*(\d+\.\d+\.\d+)/.exec(range ?? '')?.[1] ?? '1.8.0';
+  return /^\s*>=\s*(\d+\.\d+\.\d+)/.exec(range ?? '')?.[1] ?? '1.9.0';
 }
 
 /** Splash: found and in the manager's supported range; newer minor = warning; older = blocking. */

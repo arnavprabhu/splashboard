@@ -34,6 +34,8 @@ CachedStates = Literal["int8", "exact"]
 Activations = Literal["default", "auto", "bf16"]
 Weights = Literal["original", "auto"]
 VerifyRows = Literal["auto", "all"]
+PleFileCache = Literal["auto", "on", "off"]
+StrictThinking = Literal["off", "auto", "on"]
 ReasoningEffort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
 Priority = Literal["foreground", "normal", "background"]
 SwitchWhenBusy = Literal["reject", "wait"]
@@ -168,14 +170,15 @@ class GlobalServeSettings(_Strict):
     # --weights (1.7.4): original keeps every weight's own format; auto loads BF16 and
     # F16 projections, experts and the output head as Q8_0.
     weights: Weights = "original"
-    # --ple-file-cache on (1.8.0): an MLX PLE table's scales and biases through the
-    # macOS file cache.
-    ple_file_cache: bool = False
+    # --ple-file-cache (1.8.0; auto from 1.9.0): an MLX PLE table's scales and biases
+    # through the macOS file cache; auto while it has room for them.
+    ple_file_cache: PleFileCache = "auto"
     # --cache-history-spacing (1.7.5) as typed: how far apart the SSD cache writes a
     # conversation's earlier points.
     cache_history_spacing: str = "8K"
-    # --strict-thinking (1.7.8): no stop token ends a reply inside its thinking.
-    strict_thinking: bool = False
+    # --strict-thinking (1.7.8; auto from 1.9.0): no stop token ends a reply inside
+    # its thinking.
+    strict_thinking: StrictThinking = "off"
     # --shutdown-timeout (1.7.4) as typed: what a stop gives running requests.
     shutdown_timeout: str = "5"
     chat_template_file: str | None = None
@@ -194,13 +197,17 @@ class GlobalServeSettings(_Strict):
     max_cache_disk_writes: SizeText = "0"
     persistent_cache: bool = False
     decode_share: float = p.DEFAULT_DECODE_SHARE
+    # --decode-gap (1.9.0): the longest a decoding request waits between steps while
+    # others prefill, in milliseconds.
+    decode_gap: int = p.DEFAULT_DECODE_GAP_MS
     # --gpu-share (1.8.1): the share of time the engine keeps the GPU at work; 100
     # (Splash's default) owes no pause, a smaller share slows answers to save power.
     gpu_share: int = p.DEFAULT_GPU_SHARE
     max_request_size: SizeText = "128M"
     max_image_pixels: int = p.MAX_IMAGE_PIXELS
     request_timeout: float | None = None
-    queue_size: int = p.DEFAULT_QUEUE_SIZE
+    # --queue-size: None is auto (1.9.0), twice the lanes and at least 32.
+    queue_size: int | None = None
     default_reasoning_effort: ReasoningEffort | None = None
     # None = no cap / `</think>` alone, Splash's defaults.
     thinking_token_budget: Annotated[int | None, BeforeValidator(_thinking_budget)] = None
@@ -290,8 +297,13 @@ class GlobalServeSettings(_Strict):
 
     @field_validator("queue_size")
     @classmethod
-    def _queue_size(cls, value: int) -> int:
-        return p.parse_queue_size(str(value))
+    def _queue_size(cls, value: int | None) -> int | None:
+        return None if value is None else p.parse_queue_size(str(value))
+
+    @field_validator("decode_gap")
+    @classmethod
+    def _decode_gap(cls, value: int) -> int:
+        return p.parse_decode_gap(str(value))
 
     @field_validator("idle_release")
     @classmethod
@@ -592,8 +604,8 @@ class ModelServeOverrides(_Sparse):
     cached_states: CachedStates = "int8"
     activations: Activations = "default"
     weights: Weights = "original"
-    ple_file_cache: bool = False
-    strict_thinking: bool = False
+    ple_file_cache: PleFileCache = "auto"
+    strict_thinking: StrictThinking = "off"
     # --draft-revision (1.7.4): the draft's branch, tag or commit, as revision pins
     # the model's.
     draft_revision: str | None = None

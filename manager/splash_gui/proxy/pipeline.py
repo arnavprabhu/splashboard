@@ -34,6 +34,7 @@ from starlette.types import Receive, Scope, Send
 
 from ..auth.core import SESSION_COOKIE
 from ..auth.guard import allowed_hosts, bearer, is_local_client, is_same_origin
+from ..models import catalog as cat
 from ..secrets import SecretName, SecretsError
 from ..settings import parsers as p
 from ..settings.effective import effective_profiles, sampling_defaults
@@ -964,7 +965,8 @@ class ProxyPipeline:
         if status in (503, 529) and (
             "frontend request capacity is exhausted" in text or "request queue is full" in text
         ):
-            size = self.state.settings.current.global_.serve.queue_size
+            serve = self.state.settings.current.global_.serve
+            size = p.queue_size(serve.queue_size, serve.max_concurrent_requests)
             alerts.raise_alert(
                 "queue_full",
                 f"Queue full ({size}) — raise Queue size",
@@ -1049,6 +1051,8 @@ class ProxyPipeline:
             vision = info.get("vision")
         if vision is None:
             vision = not info.get("language_only", False)
+        # Splash lists video for a loaded model whose tower takes it (1.9.0).
+        video = cat.family_guess(model.partition(p.VARIANT_SEPARATOR)[0]) in cat.VIDEO_FAMILIES
         return {
             "id": model,
             "object": "model",
@@ -1057,7 +1061,9 @@ class ProxyPipeline:
             "max_model_len": context,
             "context_length": context,
             "vision": bool(vision),
-            "input_modalities": ["text", "image", "pdf"] if vision else ["text"],
+            "input_modalities": (
+                ["text", "image", "pdf", *(["video"] if video else [])] if vision else ["text"]
+            ),
             "loaded": False,
         }
 

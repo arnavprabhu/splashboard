@@ -26,9 +26,11 @@ export const SPLASH_MESSAGES = {
   shutdownTimeout: 'must be off, 0 or a duration of at most 15 seconds such as 5 or 10s',
   cacheHistorySpacing:
     'must be a token count from 4K up to 1048576, such as 8K or 16K (K = 1024 tokens)',
-  queueSize: 'must be a positive number of requests such as 32',
+  queueSize: "must be 'auto' or a positive number of requests such as 32",
   // server/serve_options.py parse_gpu_share (1.8.1).
   gpuShare: 'must be a whole percent from 50 to 100',
+  // server/serve_options.py parse_decode_gap (1.9.0).
+  decodeGap: 'must be whole milliseconds from 1 to 30000',
   alias: 'model alias must be a non-empty name without whitespace or URL delimiters',
   originWildcard: (v: string) =>
     `${v} is not an origin: only a bare '*' admits every origin; origins are matched exactly, so patterns such as tauri://* or http://*.example.com are not supported`,
@@ -141,6 +143,11 @@ export function fieldError(rule: FieldRule, value: unknown): string | null {
       const max = rule.max ?? 100;
       return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? null : SPLASH_MESSAGES.gpuShare;
     }
+    case 'serve.decode_gap': {
+      const min = rule.min ?? 1;
+      const max = rule.max ?? 30000;
+      return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max ? null : SPLASH_MESSAGES.decodeGap;
+    }
     case 'serve.max_image_pixels': {
       const min = rule.min ?? 65536;
       const max = rule.max ?? 4194304;
@@ -165,7 +172,8 @@ export function fieldError(rule: FieldRule, value: unknown): string | null {
       return tokens >= 4096 && tokens <= 1048576 ? null : SPLASH_MESSAGES.cacheHistorySpacing;
     }
     case 'serve.queue_size':
-      return typeof value === 'number' && Number.isInteger(value) && value >= 1 ? null : SPLASH_MESSAGES.queueSize;
+      // Unset is auto (Splash 1.9.0): twice the requests at once, at least 32.
+      return value === null || value === undefined || (typeof value === 'number' && Number.isInteger(value) && value >= 1) ? null : SPLASH_MESSAGES.queueSize;
     case 'serve.served_model_names':
       return Array.isArray(value) ? (value.map((v) => aliasError(String(v))).find(Boolean) ?? null) : null;
     case 'server.allowed_origins':

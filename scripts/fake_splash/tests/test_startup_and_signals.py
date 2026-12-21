@@ -29,7 +29,7 @@ def run_cli(tmp_path, *args, env=None, timeout=30):
 
 def test_version_matches_real_wording(tmp_path):
     result = run_cli(tmp_path, "--version")
-    assert result.returncode == 0 and result.stdout == "Splash 1.8.0\n"
+    assert result.returncode == 0 and result.stdout == "Splash 1.9.0\n"
     if REAL_CLI.exists():
         real = subprocess.run([str(REAL_CLI), "--version"], capture_output=True, text=True, timeout=30)
         # The installed engine may be another release; the wording is what this
@@ -450,9 +450,14 @@ def test_copied_engine_modules_are_verbatim():
         "chat_format",
     ):
         assert (pkg / "server" / f"{name}.py").read_text() == (REAL_SPLASH / "server" / f"{name}.py").read_text(), name
-    for name in ("families", "clients"):
-        fake = (pkg / "install" / f"{name}.py").read_text()
-        assert fake == (REAL_SPLASH / "install" / f"{name}.py").read_text(), name
+    fake = (pkg / "install" / "clients.py").read_text()
+    assert fake == (REAL_SPLASH / "install" / "clients.py").read_text(), "clients"
+    # families.py is Splash's from its first class on; only its imports of the GGUF
+    # reader and the video module are replaced.
+    start = "@dataclass(frozen=True)\nclass SamplingDefaults"
+    fake = (pkg / "install" / "families.py").read_text()
+    real = (REAL_SPLASH / "install" / "families.py").read_text()
+    assert fake[fake.index(start) :] == real[real.index(start) :], "families"
 
 
 def test_fake_data_never_defaults_to_library(tmp_path):

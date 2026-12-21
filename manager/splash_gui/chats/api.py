@@ -22,6 +22,8 @@ _UPLOAD = {
         "content": {
             "image/*": {"schema": {"type": "string", "format": "binary"}},
             "application/pdf": {"schema": {"type": "string", "format": "binary"}},
+            "video/mp4": {"schema": {"type": "string", "format": "binary"}},
+            "video/quicktime": {"schema": {"type": "string", "format": "binary"}},
         }
     }
 }

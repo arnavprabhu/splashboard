@@ -68,6 +68,7 @@ KNOWN_FLAGS = frozenset(
         "--cache-dir",
         "--max-context",
         "--decode-share",
+        "--decode-gap",
         "--gpu-share",
         "--allowed-host",
         "--allowed-origin",

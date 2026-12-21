@@ -394,16 +394,18 @@ FIELDS: tuple[FieldMeta, ...] = (
     _serve(
         "serve.ple_file_cache",
         "PLE file cache",
-        "Read an MLX checkpoint's streamed PLE table scales and biases through the macOS "
-        "file cache while the Mac has room for them (1.28 GB of Qwen4-35B-A3B's), so a row "
-        "the row cache lacks is one SSD read instead of three. The pages sit outside the "
-        "memory ceiling and macOS drops them under memory pressure. A GGUF reads its rows "
-        "uncached either way; models without a PLE table ignore it.",
+        "Read a streamed PLE table's rows (Qwen3.8-Flash-Next, Qwen4-35B-A3B) through the "
+        "macOS file cache, so a row read before is a copy instead of SSD reads. On while "
+        "memory pressure is normal; Auto (the default) only for an MLX checkpoint on a Mac "
+        "of 48 GB or more; Off reads every row uncached. The pages sit outside the memory "
+        "ceiling and macOS drops them under memory pressure. Models without a PLE table "
+        "ignore it.",
         "memory_context",
-        "toggle",
+        "select",
         "--ple-file-cache",
         scope="GM",
         advanced=True,
+        choices=p.PLE_FILE_CACHE,
     ),
     _serve(
         "serve.weights",
@@ -519,7 +521,7 @@ FIELDS: tuple[FieldMeta, ...] = (
     _serve(
         "serve.max_concurrent_requests",
         "Requests at once",
-        "How many requests the engine decodes together, 1 to 8 (Splash's default is 4). "
+        "How many requests the engine decodes together, 1 to 64 (Splash's default is 4). "
         "More lets more clients answer together, a little slower each, and takes memory "
         "for their states: where it leaves less context than four would, the engine's "
         "start logs both, and the Status page reports the context of four.",
@@ -552,6 +554,19 @@ FIELDS: tuple[FieldMeta, ...] = (
         "--decode-share",
         scope="GM",
         min=0,
+    ),
+    _serve(
+        "serve.decode_gap",
+        "Decode gap",
+        "The longest, in milliseconds, a prompt's prefill runs at a stretch while other "
+        "requests generate, 1 to 30000 (500 by default). Lower keeps their output "
+        "smoother and slows the prompt; higher does the opposite.",
+        "performance",
+        "number",
+        "--decode-gap",
+        min=1,
+        max=p.MAX_DECODE_GAP_MS,
+        unit="ms",
     ),
     _serve(
         "serve.gpu_share",
@@ -642,7 +657,8 @@ FIELDS: tuple[FieldMeta, ...] = (
     _serve(
         "serve.queue_size",
         "Queue size",
-        "Requests admitted at once (running + waiting); more get 503.",
+        "Requests admitted at once (running + waiting); more get 503. Empty = auto, twice "
+        "Requests at once and at least 32. A size below Requests at once is raised to it.",
         "requests_limits",
         "number",
         "--queue-size",
@@ -704,11 +720,14 @@ FIELDS: tuple[FieldMeta, ...] = (
         "serve.strict_thinking",
         "Finish thinking",
         "Never end a reply inside its thinking: some reasoning models end a turn before "
-        "they close it, which leaves an answer of reasoning alone. Applies to models whose "
-        "prompt opens the reasoning (the Qwen families). Off by default.",
+        "they close it, which leaves an answer of reasoning alone. Auto holds only "
+        "requests that offer tools, as an agent's turns do; On holds every request. "
+        "Applies to models whose prompt opens the reasoning (the Qwen families). Off by "
+        "default.",
         "reasoning_sampling",
-        "toggle",
+        "select",
         "--strict-thinking",
+        choices=p.STRICT_THINKING,
         scope="GM",
         env="SPLASH_STRICT_THINKING",
     ),

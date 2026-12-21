@@ -157,7 +157,7 @@ class EffectiveServe:
     max_request_size: str
     max_image_pixels: int
     request_timeout: float | None
-    queue_size: int
+    queue_size: int | None
     idle_release: str = "10m"
     disable_ane: bool = False
     allow_idle_sleep: bool = False
@@ -175,9 +175,10 @@ class EffectiveServe:
     max_concurrent_requests: int = 4
     reasoning_effort: str | None = None
     weights: str = "original"
-    ple_file_cache: bool = False
+    ple_file_cache: str = "auto"
     cache_history_spacing: str = "8K"
-    strict_thinking: bool = False
+    strict_thinking: str = "off"
+    decode_gap: int = 500
     shutdown_timeout: str = "5"
     draft_revision: str | None = None
     loop_adapter: str | None = None
@@ -209,7 +210,7 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         max_request_size=v("serve.max_request_size"),
         max_image_pixels=int(v("serve.max_image_pixels")),
         request_timeout=v("serve.request_timeout"),
-        queue_size=int(v("serve.queue_size")),
+        queue_size=v("serve.queue_size"),
         idle_release=str(v("serve.idle_release")),
         disable_ane=bool(v("serve.disable_ane")),
         allow_idle_sleep=bool(v("serve.allow_idle_sleep")),
@@ -227,9 +228,10 @@ def effective_serve(doc: SettingsDocument, model_id: str) -> EffectiveServe:
         max_concurrent_requests=int(v("serve.max_concurrent_requests")),
         reasoning_effort=v("serve.reasoning_effort"),
         weights=str(v("serve.weights")),
-        ple_file_cache=bool(v("serve.ple_file_cache")),
+        ple_file_cache=str(v("serve.ple_file_cache")),
         cache_history_spacing=str(v("serve.cache_history_spacing")),
-        strict_thinking=bool(v("serve.strict_thinking")),
+        strict_thinking=str(v("serve.strict_thinking")),
+        decode_gap=int(v("serve.decode_gap")),
         shutdown_timeout=str(v("serve.shutdown_timeout")),
         draft_revision=v("serve.draft_revision"),
         loop_adapter=v("serve.loop_adapter"),

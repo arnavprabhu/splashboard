@@ -102,7 +102,10 @@ def test_engine_failed(make_engine):
 
 
 def test_queue_full_mode_and_real_queue_size(make_engine):
-    fake = make_engine(args=["--no-webui", "--queue-size", "1"], env={"FAKE_SPLASH_TOKS": "20"})
+    # 1.9.0 raises a queue below the lanes to them, so one lane keeps the queue at one.
+    fake = make_engine(
+        args=["--no-webui", "--queue-size", "1", "--max-concurrent-requests", "1"], env={"FAKE_SPLASH_TOKS": "20"}
+    )
     result = {}
 
     def slow():

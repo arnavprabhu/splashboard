@@ -49,7 +49,8 @@ def test_defaults_match_spec() -> None:
     assert (s.max_cache_disk, s.persistent_cache) == ("auto", False)
     assert (s.decode_share, s.max_request_size, s.max_image_pixels) == (0.5, "128M", 4194304)
     assert s.gpu_share == 100
-    assert (s.request_timeout, s.queue_size, s.default_reasoning_effort) == (None, 32, None)
+    assert (s.request_timeout, s.queue_size, s.default_reasoning_effort) == (None, None, None)
+    assert (s.decode_gap, s.ple_file_cache, s.strict_thinking) == (500, "auto", "off")
     assert (s.state_format, s.max_cache_disk_writes) == ("fp32", "0")
     assert (s.thinking_token_budget, s.thinking_end_text) == (None, None)
     assert (s.expert_memory, s.ple_memory, s.sparse_kv_memory) == ("auto", "auto", "auto")
@@ -167,7 +168,7 @@ def test_spec_example_document_is_valid() -> None:
         ("serve.decode_share", -0.5, "must be a nonnegative number such as 0.5"),
         ("serve.gpu_share", 49, "must be a whole percent from 50 to 100"),
         ("serve.gpu_share", 101, "must be a whole percent from 50 to 100"),
-        ("serve.queue_size", 0, "must be a positive number of requests such as 32"),
+        ("serve.queue_size", 0, "must be 'auto' or a positive number of requests such as 32"),
         ("serve.idle_release", "0", "must be off or a positive duration such as 30m, 2h or 600"),
         ("serve.disable_ane", "maybe", "valid boolean"),
         ("serve.request_timeout", 0, "must be a positive duration such as 30m, 2h or 3600"),

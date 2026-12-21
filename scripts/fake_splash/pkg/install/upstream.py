@@ -44,7 +44,8 @@ class Target:
 def check_model(target_format, vision_format, config, *, gguf_headers=None, draft=None):
     """The family the "engine" finds config (a path) to describe. Every family loads
     from a GGUF or a quantized safetensors checkpoint (Flint and Flash-Next gained
-    MLX checkpoints in 1.7.1); the format itself is checked further on
+    MLX checkpoints in 1.7.1) or, from 1.9.0, an unquantized BF16 or F16 one; the
+    format itself is checked further on
     (ModelDescriptor.mm requireQuantization)."""
     return signatures.check(json.loads(Path(config).read_text()))
 
@@ -324,13 +325,14 @@ def gguf_target(repo, names, scratch, *, language_only=False):
     if Path(stem).name.lower().startswith("imatrix"):
         # An importance matrix has no model metadata (real Splash, install/gguf.py).
         raise models.ModelError("missing or invalid GGUF metadata: general.architecture")
-    # install/gguf.py require_quantized (1.6.0) weighs the tensors' values; the
-    # fake's GGUFs have none, so the name stands in. Only a whole unquantized model
-    # is refused (UD-Q8_K_XL, with BF16 parts, loads).
-    if stem.upper().endswith(("-BF16", "-F16", "-F32")):
+    # From 1.9.0 a whole BF16 or F16 GGUF loads; the engine's model check refuses F32
+    # projections, experts and heads (runtime/model/GgufImage.cpp `refusal`). It reads
+    # the tensors' types; the fake's GGUFs have none, so the name stands in.
+    if stem.upper().endswith("-F32"):
         raise models.ModelError(
-            "this GGUF stores its weights unquantized (BF16, F16 or F32): Splash loads quantized "
-            "GGUFs, not whole-BF16 or F16 models; choose a quantized variant of the repository"
+            "GGUF tensors this build cannot load: output.weight (F32); projections, experts "
+            "and heads load quantized or as BF16 or F16, not F32: take the repository's BF16 "
+            "variant"
         )
     family = check_model("gguf", "none", config, gguf_headers=target)
     files = {"target/" + Path(part).name: part for part in names}
@@ -473,8 +475,11 @@ def mlx_target(repo, language_only, scratch):
         "compressed-tensors",
     ):
         _require_quantization_config(quantization_config)
-    else:
+    elif isinstance(quantization_config, dict):
+        # ModelDescriptor.mm requireQuantization (1.9.0): a method it doesn't load.
         raise models.ModelError(models.MLX_CHECKPOINT_REQUIRED)
+    # From 1.9.0 a checkpoint that states no quantization, as every family's release
+    # does, loads as 16-bit weights.
     files = {name: name for name in sorted(repo.files)}
     files.setdefault("config.json", "config.json")
     if language_only:

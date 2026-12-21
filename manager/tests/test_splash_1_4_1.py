@@ -12,7 +12,6 @@ from splash_gui.engine import status as st
 from splash_gui.engine.startup import ErrorEvent, NoticeEvent, StartupParser, classify_error
 from splash_gui.metrics.live import MetricsHub
 from splash_gui.models import catalog as cat
-from splash_gui.models import compat
 from splash_gui.schemas import InstalledModel
 from splash_gui.settings import presets
 from splash_gui.settings.validation import validate_document
@@ -107,13 +106,12 @@ def test_flint_checks_compatible_text_only(hub_harness) -> None:  # noqa: F811
     assert result["vision"]["available"] is False
 
 
-def test_flint_s_plain_release_is_refused_as_unquantized(hub_harness) -> None:  # noqa: F811
-    """Flint loads from an MLX checkpoint from Splash 1.7.1, so RecursiveSI's BF16
-    release gets the format refusal every plain release gets."""
+def test_flint_s_plain_release_loads_from_splash_1_9_0(hub_harness) -> None:  # noqa: F811
+    """RecursiveSI's plain BF16 release of Flint, refused as unquantized before
+    Splash 1.9.0, loads as 16-bit weights from 1.9.0."""
     result = inspect(hub_harness(), "RecursiveSI/flint")
-    assert result["compatible"] is False
-    assert result["reason"] == compat.MLX_QUANTIZATION
-    assert "this model requires an MLX checkpoint" in result["reason_detail"]
+    assert result["compatible"] is True, result
+    assert result["family"] == "Flint"
 
 
 def test_ornith_checks_as_the_122b_family(hub_harness) -> None:  # noqa: F811
@@ -249,7 +247,7 @@ def test_reasoning_switch_and_kv_window_come_from_status(app: Any) -> None:
     hub = app.state.manager.metrics
     assert isinstance(hub, MetricsHub)
     kv = hub.derive(status, 100.0).kv
-    # Splash 1.8.0's window: no Full/Slim pages any more, its units instead.
+    # Splash 1.9.0's window: no Full/Slim pages any more, its units instead.
     assert (kv.window_pages, kv.window_pinned_blocks, kv.window_units) == (16, 4, 6)
     plain = hub.derive(base_status(), 101.0).kv
     assert plain.window_units is None and plain.window_pages is None
@@ -266,7 +264,7 @@ def test_a_flint_context_past_its_window_is_refused_and_a_thinking_budget_applie
         }
     )
     assert [(i.key, i.code) for i in result.errors] == [("serve.max_context", "family_context")]
-    # From Splash 1.8.0 Flint follows a thinking budget, so it is no longer ignored.
+    # From Splash 1.9.0 Flint follows a thinking budget, so it is no longer ignored.
     assert ("serve.thinking_token_budget", "ignored") not in [
         (i.key, i.code) for i in result.warnings
     ]

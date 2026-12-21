@@ -57,12 +57,11 @@ def test_flint_installs_text_only_with_its_draft(tmp_path):
     assert not any(name.startswith("vision/") for name in installed["files"])
 
 
-def test_flint_s_plain_release_is_refused_as_unquantized(tmp_path):
-    """Flint loads from a quantized MLX checkpoint from 1.7.1, so RecursiveSI's plain
-    BF16 release gets the format refusal, not the GGUF-only one it got before."""
+def test_flint_s_plain_release_loads_from_1_9_0(tmp_path):
+    """RecursiveSI's plain BF16 release of Flint: refused as unquantized from 1.7.1 to
+    1.8.x, it loads from 1.9.0 as 16-bit weights."""
     code, _, err = install(tmp_path, "--model", "RecursiveSI/flint", "prepare")
-    assert code == 1
-    assert "this model requires an MLX checkpoint" in err
+    assert code == 0, err
     config = tmp_path / "config.json"
     # Flint's config is flat: its text model's keys at the top level.
     config.write_text(json.dumps(signatures.text_config(families.named("Flint"))))

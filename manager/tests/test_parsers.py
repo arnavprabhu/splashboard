@@ -148,7 +148,18 @@ CASES: dict[str, tuple[str, list[str]]] = {
         "serve_options.parse_idle_release",
         ["10m", "off", "OFF", "600", "90s", "2h", "0", "-1m", "nan", "x", ""],
     ),
-    "parse_queue_size": ("serve_options.parse_queue_size", ["32", "0", "-1", "1.5", "abc", "1"]),
+    "parse_queue_size": (
+        "serve_options.parse_queue_size",
+        ["32", "0", "-1", "1.5", "abc", "1", "auto", " AUTO "],
+    ),
+    "parse_decode_gap": (
+        "serve_options.parse_decode_gap",
+        ["500", "0", "1", "30000", "30001", "1.5", "x", ""],
+    ),
+    "parse_strict_thinking": (
+        "serve_options.parse_strict_thinking",
+        ["auto", "on", "off", "1", "true", "0", "false", " ON ", "maybe", ""],
+    ),
     "parse_decode_share": (
         "serve_options.parse_decode_share",
         [
@@ -395,7 +406,11 @@ def _ours(name: str, value: str) -> list[Any]:
             "0",
             ["err", "must be off or a positive duration such as 30m, 2h or 600"],
         ),
-        ("parse_queue_size", "0", ["err", "must be a positive number of requests such as 32"]),
+        (
+            "parse_queue_size",
+            "0",
+            ["err", "must be 'auto' or a positive number of requests such as 32"],
+        ),
         ("parse_decode_share", "0", ["ok", 0.0]),
         ("parse_gpu_share", "50", ["ok", 50]),
         ("parse_gpu_share", "100", ["ok", 100]),

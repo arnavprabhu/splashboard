@@ -37,7 +37,17 @@ MAX_SHUTDOWN_TIMEOUT_S = 15.0
 _CONTEXT_UNITS = {"K": 1024, "M": 1000000}
 VERIFY_ROWS: tuple[str, ...] = ("auto", "all")
 DEFAULT_MAX_REQUEST_BYTES = 128 * 1024 * 1024
+# --queue-size (1.9.0): auto, None here, admits twice the lanes, at least 32
+# (serve_options.py queue_size).
 DEFAULT_QUEUE_SIZE = 32
+# --decode-gap (1.9.0): the longest a decode lane waits between steps while others
+# prefill, whole milliseconds 1 to 30000 (SUPERVISION.loop_stall_ms, 500).
+DEFAULT_DECODE_GAP_MS = 500
+MAX_DECODE_GAP_MS = 30_000
+# --ple-file-cache (on|off from 1.8.0; auto, the default, from 1.9.0) and
+# --strict-thinking (a switch from 1.7.8; auto|on|off from 1.9.0, off by default).
+PLE_FILE_CACHE: tuple[str, ...] = ("auto", "on", "off")
+STRICT_THINKING: tuple[str, ...] = ("off", "auto", "on")
 DEFAULT_DECODE_SHARE = 0.5  # the engine's default when --decode-share is absent
 # --gpu-share (1.8.1): the share of time the engine keeps the GPU at work, a whole
 # percent 50 to 100; 100 (the default) owes no pause. protocol.py LEAST_GPU_SHARE_PERCENT.
@@ -57,14 +67,14 @@ STATE_FORMATS: tuple[str, ...] = ("fp32", "bf16")
 CACHED_STATES: tuple[str, ...] = ("int8", "exact")
 ACTIVATIONS: tuple[str, ...] = ("auto", "bf16")
 ACTIVATION_SETTINGS: tuple[str, ...] = ("default", *ACTIVATIONS)
-BF16_ACTIVATION_FAMILIES = frozenset({"Inkling-2-Mini", "Qwen4-35B-A3B"})
+BF16_ACTIVATION_FAMILIES = frozenset({"Inkling-2-Mini", "Qwen4-35B-A3B", "Muse-Glimmer-1.5-30B"})
 # --weights (1.7.4): original loads every weight as its files store it; auto loads
 # BF16 and F16 projections, experts and the output head as Q8_0.
 WEIGHTS: tuple[str, ...] = ("original", "auto")
 # The requests the engine decodes at once: four unless --max-concurrent-requests
-# says otherwise, eight at most (serve_options.py DEFAULT/MAX_CONCURRENT_REQUESTS).
+# says otherwise, 64 at most from 1.9.0 (serve_options.py DEFAULT/MAX_CONCURRENT_REQUESTS).
 DEFAULT_CONCURRENT_REQUESTS = 4
-MAX_CONCURRENT_REQUESTS = 8
+MAX_CONCURRENT_REQUESTS = 64
 # server/backend.py THINK_END and protocol.py MAX_THINKING_END_TOKENS.
 THINK_END = "</think>"
 MAX_THINKING_END_TOKENS = 64
@@ -280,14 +290,51 @@ def parse_shutdown_timeout(value: str) -> float:
     return seconds
 
 
-def parse_queue_size(value: str) -> int:
+def parse_queue_size(value: str) -> int | None:
+    """serve_options.py parse_queue_size: auto (None) or a positive number."""
+    if value.strip().lower() == "auto":
+        return None
     try:
         size = int(value)
     except ValueError:
         size = 0
     if size <= 0:
-        raise ValueError("must be a positive number of requests such as 32")
+        raise ValueError("must be 'auto' or a positive number of requests such as 32")
     return size
+
+
+def queue_size(size: int | None, lanes: int) -> int:
+    """The requests the engine admits (serve_options.py queue_size): a size given is
+    raised to the lanes; auto admits twice the lanes, at least 32."""
+    if size is None:
+        return max(DEFAULT_QUEUE_SIZE, 2 * lanes)
+    return max(size, lanes)
+
+
+def parse_decode_gap(value: str) -> int:
+    """serve_options.py parse_decode_gap: whole milliseconds, 1 to 30000."""
+    try:
+        gap = int(value)
+    except ValueError:
+        gap = 0
+    if not 1 <= gap <= MAX_DECODE_GAP_MS:
+        raise ValueError(f"must be whole milliseconds from 1 to {MAX_DECODE_GAP_MS}")
+    return gap
+
+
+def parse_ple_file_cache(value: str) -> str:
+    if value not in PLE_FILE_CACHE:
+        raise ValueError("must be auto, on or off")
+    return value
+
+
+def parse_strict_thinking(value: str) -> str:
+    """serve_options.py parse_strict_thinking: auto, on (1, true) or off (0, false)."""
+    text = value.strip().lower()
+    text = {"1": "on", "true": "on", "0": "off", "false": "off"}.get(text, text)
+    if text not in STRICT_THINKING:
+        raise ValueError("must be auto, on (or 1, true) or off (or 0, false)")
+    return text
 
 
 def parse_decode_share(value: str) -> float:

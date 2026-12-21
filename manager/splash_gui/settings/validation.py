@@ -40,7 +40,9 @@ YARN_TRADEOFF = (
     "cache's disk, and Flint serves at most 256K"
 )
 # Families whose own window is past 256K, so a longer context there is no YaRN.
-NATIVE_LONG_CONTEXT_FAMILIES = frozenset({"Qwen4-35B-A3B", "Inkling-2-Mini"})
+NATIVE_LONG_CONTEXT_FAMILIES = frozenset(
+    {"Qwen4-35B-A3B", "Inkling-2-Mini", "Muse-Glimmer-1.5-30B"}
+)
 # Flint decides each turn whether to reason (splash/DEVELOPMENT.md "Default
 # reasoning effort", 1.4.1): a request's effort and enable_thinking change nothing
 # for it. From 1.8.0 a thinking budget caps the reasoning Flint and Inkling 2 open
@@ -58,7 +60,7 @@ SELF_REASONING_FAMILIES: dict[str, tuple[tuple[str, ...], str]] = {
     "Flint": (("default_reasoning_effort", "reasoning_effort"), REASONING_IGNORED),
 }
 # --strict-thinking needs a prompt that opens the reasoning (`prompt_switches_reasoning`).
-OWN_REASONING_FAMILIES = frozenset({"Flint", "Inkling-2-Mini"})
+OWN_REASONING_FAMILIES = frozenset({"Flint", "Inkling-2-Mini", "Muse-Glimmer-1.5-30B"})
 # --loop-adapter runs a looped Qwen4 adapter's passes (families.py `loops`).
 LOOP_FAMILIES = frozenset({"Qwen4-35B-A3B"})
 LOOP_ADAPTER_IGNORED = "Only Qwen4-35B-A3B runs a loop adapter; other models ignore it"
@@ -139,6 +141,7 @@ MANAGED_FLAGS = frozenset(
         "--cache-dir",
         "--max-context",
         "--decode-share",
+        "--decode-gap",
         "--gpu-share",
         "--allowed-host",
         "--allowed-origin",
@@ -473,7 +476,7 @@ def _model_issues(doc: SettingsDocument, model_id: str) -> Iterable[Issue]:
             if value.source == "model" and value.value is not None:
                 yield Issue((*base, key), message, severity="warning", code="ignored")
     strict = values["serve.strict_thinking"]
-    if family in OWN_REASONING_FAMILIES and strict.source == "model" and strict.value:
+    if family in OWN_REASONING_FAMILIES and strict.source == "model" and strict.value != "off":
         yield Issue(
             (*base, "strict_thinking"),
             STRICT_THINKING_IGNORED.format(family=family),

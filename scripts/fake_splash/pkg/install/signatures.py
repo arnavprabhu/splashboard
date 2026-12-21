@@ -105,6 +105,18 @@ TEXT: dict[str, tuple[tuple[str, object], ...]] = {
         ("num_experts", 256),
         ("num_experts_per_tok", 8),
     ),
+    # muse_glimmer_text (MuseGlimmer.hpp, 1.9.0): a dense decoder of 52 layers,
+    # 32 Q heads of 2 KV heads at 128, and a window of 1,048,576 tokens.
+    "Muse-Glimmer-1.5-30B": (
+        ("model_type", "muse_glimmer_text"),
+        ("max_position_embeddings", 1048576),
+        ("hidden_size", 6656),
+        ("num_hidden_layers", 52),
+        ("vocab_size", 202048),
+        ("num_attention_heads", 32),
+        ("num_key_value_heads", 2),
+        ("head_dim", 128),
+    ),
 }
 # The families whose config is flat, the text model's keys at its top level
 # (Flint.hpp `flatConfig`).
@@ -176,6 +188,16 @@ DRAFT: dict[str, tuple[tuple[str, object], ...]] = {
         ("hidden_size", 2048),
         ("vocab_size", 248320),
         ("intermediate_size", 6144),
+    ),
+    # meta-models/Muse-Glimmer-1.5-30B-assistant (1.9.0): five layers
+    # (splash/docs/models.md, Drafts); its other sizes are invented, its hidden size
+    # its target's.
+    "Muse-Glimmer-1.5-30B": (
+        *_DFLASH2,
+        ("num_hidden_layers", 5),
+        ("hidden_size", 6656),
+        ("vocab_size", 202048),
+        ("intermediate_size", 19968),
     ),
 }
 

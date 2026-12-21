@@ -198,7 +198,7 @@ def test_inspect_rows_carry_their_quality_tier_and_the_projector_is_labelled(hub
     assert tiers["UD-Q4_K_M"] == "Balanced"
     assert tiers["UD-IQ2_XXS"] == "Compact"
     assert tiers["Q8_0"] == "Highest"
-    assert tiers["BF16"] is None
+    assert tiers["BF16"] == "Highest", "a whole BF16 GGUF loads from Splash 1.9.0"
     projector = result["vision"]["projector"]
     assert projector and "mmproj" in projector, result["vision"]
     assert result["vision"]["projector_bytes"] > 0
@@ -647,9 +647,8 @@ def test_the_likely_recommended_variant_is_checked_and_shown_first(hub_harness, 
     verdicts = checked(result)
     # From Splash 1.7.6 the importance matrix is no target, so no variant.
     assert len(verdicts) == 8 and "imatrix_unsloth" not in verdicts
-    # Splash 1.3.2 refuses only a whole unquantized model: UD-Q8_K_XL loads.
-    assert verdicts["BF16"] is False
-    assert all(verdicts[n] for n in verdicts if n != "BF16")
+    # UD-Q8_K_XL loads from Splash 1.3.2, a whole BF16 model from 1.9.0.
+    assert all(verdicts.values()), verdicts
     # The download plan is for the variant that was checked first.
     assert result["download_plan"]["variant"] is None
     assert any(f["name"].endswith("-UD-Q4_K_M.gguf") for f in result["download_plan"]["files"])
@@ -712,7 +711,7 @@ def test_verdicts_are_stored_per_variant_and_reused(hub_harness, monkeypatch):
     rows = [e for f in catalog["families"] for g in f["groups"] for e in g["entries"]]
     row = next(r for r in rows if r["id"] == MANY)
     by_name = {v["name"]: v["loadable"] for v in row["variants"]}
-    assert by_name["Q8_0"] is True and by_name["BF16"] is False
+    assert by_name["Q8_0"] is True and by_name["BF16"] is True
 
 
 def test_a_waiting_request_and_a_stream_share_one_check(hub_harness, monkeypatch):

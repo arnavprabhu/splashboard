@@ -234,6 +234,7 @@ export const chatStrings = {
   'chat.composer.fix_attachments': 'Remove attachments over the limit first.',
   'chat.composer.remove_attachment': 'Remove {name}',
   'chat.composer.unsupported_file': '{name} isn’t an image or a PDF.',
+  'chat.composer.no_video': '{name} is a video; this model takes images, not video clips.',
   'chat.composer.read_failed': 'Couldn’t read {name}.',
   'chat.composer.edit_cancel': 'Cancel',
   'chat.composer.editing': 'Editing a message. Resend makes a new branch.',

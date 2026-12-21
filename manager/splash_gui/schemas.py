@@ -905,8 +905,9 @@ class ProfilesUpdate(ApiModel):
 # Models -------------------------------------------------------------------------
 
 ModelFormat = Literal["mlx", "gguf", "legacy"]
-# The families Splash serves (splash/install/families.py `FAMILIES`, 1.8.0): Ornith-1.5-122B
-# is the Qwen3.5-122B-A10B family, a fine-tune of it. Qwen4-35B-A3B came in 1.7.6.
+# The families Splash serves (splash/install/families.py `FAMILIES`, 1.9.0): Ornith-1.5-122B
+# is the Qwen3.5-122B-A10B family, a fine-tune of it. Qwen4-35B-A3B came in 1.7.6 and
+# Muse-Glimmer-1.5-30B in 1.9.0.
 Family = Literal[
     "Qwen4-35B-A3B",
     "Qwen3.8-27B",
@@ -915,6 +916,7 @@ Family = Literal[
     "Qwen3.8-Flash-Next",
     "Flint",
     "Inkling-2-Mini",
+    "Muse-Glimmer-1.5-30B",
 ]
 FAMILIES: tuple[str, ...] = get_args(Family)
 
@@ -1269,7 +1271,7 @@ class DownloadRequest(ApiModel):
 
 
 class ChatAttachment(ApiModel):
-    kind: Literal["image", "pdf"]
+    kind: Literal["image", "pdf", "video"]
     file: str
     name: str | None = None
     bytes: int | None = None
@@ -1343,7 +1345,7 @@ class AttachmentUpload(ApiModel):
     file: str
     sha256: str
     bytes: int
-    kind: Literal["image", "pdf"]
+    kind: Literal["image", "pdf", "video"]
 
 
 # MCP ------------------------------------------------------------------------------

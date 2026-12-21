@@ -66,8 +66,8 @@ def test_inkling_keeps_its_thinking_budget_out_of_the_request(tmp_path):
     [
         (["--cached-states", "fp8"], "invalid choice: 'fp8'"),
         (["--activations", "int8"], "invalid choice: 'int8'"),
-        (["--max-concurrent-requests", "9"], "must be a number of requests from 1 to 8"),
-        (["--max-concurrent-requests", "0"], "must be a number of requests from 1 to 8"),
+        (["--max-concurrent-requests", "65"], "must be a number of requests from 1 to 64"),
+        (["--max-concurrent-requests", "0"], "must be a number of requests from 1 to 64"),
         (["--host", "unix:"], "unix: needs the socket's path, such as unix:/tmp/splash.sock"),
         (
             ["--reasoning-effort", "low", "--default-reasoning-effort", "high"],

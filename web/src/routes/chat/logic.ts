@@ -512,6 +512,8 @@ export interface ModelRow {
   context: number | null;
   estimated: boolean;
   vision: boolean | null;
+  /** Whether the model takes video clips (Splash 1.9.0's Muse Glimmer). */
+  video: boolean;
   profiles: string[];
 }
 
@@ -532,6 +534,7 @@ export function modelRows(entries: readonly ModelEntry[]): ModelRow[] {
       context: ctx ?? null,
       estimated: e.loaded !== true,
       vision: typeof e.vision === 'boolean' ? e.vision : Array.isArray(e.input_modalities) ? e.input_modalities.includes('image') : null,
+      video: Array.isArray(e.input_modalities) && e.input_modalities.includes('video'),
       profiles: [],
     };
     if (!byId.has(e.id)) {

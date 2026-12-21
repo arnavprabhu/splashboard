@@ -83,7 +83,16 @@ _GGUF_27B_IQ3 = "unsloth/Qwen3.8-27B-GGUF:UD-IQ3_XXS"
 _MLX_QWEN4 = "mlx-community/Qwen4-35B-A3B-4bit"
 _GGUF_QWEN4_Q4 = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q4_K_M"
 _QWEN4_NOTE = "Newest, 1M-token context"
-_BONSAI = "prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0"
+# Splash 1.9.0 suggests Ternary-Bonsai-2.5 in place of 2 (install/suggested-models.tsv).
+_BONSAI = "prism-ml/Ternary-Bonsai-2.5-27B-GGUF:PQ2_0"
+# Muse-Glimmer-1.5-30B (Splash 1.9.0), dense with images and video: its publisher's
+# INT4 GGUF, which Splash suggests from 36 GB (a 23 GB download).
+_GGUF_MUSE = "meta-models/Muse-Glimmer-1.5-30B-GGUF:INT4-Q4_K"
+_MUSE_NOTE = "Dense, with images, video clips and a 1M-token context"
+# Splash 1.9.0's suggestions for 16 GB Macs: 2-bit GGUFs, Qwen4 keeping its 1M-token
+# window by streaming from the SSD.
+_GGUF_QWEN4_Q2 = "unsloth/Qwen4-35B-A3B-GGUF:UD-Q2_K_XL"
+_GGUF_INKLING_Q2 = "unsloth/Inkling-2-Mini-GGUF:UD-Q2_K_XL"
 # Flint (Splash 1.4.1), offered beside the recommendations rather than in their place:
 # faster than the 35B-A3B, between it and the 27B in intelligence, and more dependent
 # on the task than either. Text only. UD-Q4_K_XL is 25 GB (Hub, 2026-10-26).
@@ -97,8 +106,18 @@ FLINT_PICK = ModelPick(_FLINT, _FLINT_NOTE)
 
 def recommend(preset: PresetId, memory_bytes: int) -> Recommendation:
     gb = memory_bytes / GIB
+    if gb < 16:
+        return Recommendation(None, (), "Splash's supported models need at least 16 GB.")
     if gb < 24:
-        return Recommendation(None, (), "Splash's supported models need at least 24 GB.")
+        # Splash 1.9.0's 16 GB rows, alike for every preset.
+        return Recommendation(
+            ModelPick(_GGUF_QWEN4_Q2, _QWEN4_NOTE + ", streams from the SSD"),
+            (
+                ModelPick(_GGUF_35B_Q2, "Fast all-rounder"),
+                ModelPick(_GGUF_INKLING_Q2, "Agentic all-rounder"),
+            ),
+            "16–23 GB",
+        )
     if preset == "coding":
         if gb >= 48:
             return Recommendation(
@@ -129,18 +148,26 @@ def recommend(preset: PresetId, memory_bytes: int) -> Recommendation:
         if gb >= 48:
             return Recommendation(
                 ModelPick(_MLX_QWEN4, _QWEN4_NOTE),
-                (ModelPick(_MLX_35B, "Faster, with vision"), FLINT_PICK),
+                (
+                    ModelPick(_MLX_35B, "Faster, with vision"),
+                    ModelPick(_GGUF_MUSE, _MUSE_NOTE),
+                    FLINT_PICK,
+                ),
                 "≥ 48 GB",
             )
         if gb >= 36:
             return Recommendation(
                 ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE + ", fits with room for context"),
-                (ModelPick(_MLX_35B, "Faster, with vision"), FLINT_PICK),
+                (
+                    ModelPick(_MLX_35B, "Faster, with vision"),
+                    ModelPick(_GGUF_MUSE, _MUSE_NOTE),
+                    FLINT_PICK,
+                ),
                 "36–47 GB",
             )
         return Recommendation(
             ModelPick(_GGUF_QWEN4_Q4, _QWEN4_NOTE + ", streams its experts and PLE table"),
-            (ModelPick(_BONSAI, "7.2 GB, with vision"),),
+            (ModelPick(_BONSAI, "Agentic, smallest download"),),
             "24–35 GB",
         )
     if gb >= 48:
@@ -207,8 +234,12 @@ def preset_settings(preset_id: PresetId, memory_bytes: int | None = None) -> dic
     settings = dict(PRESETS[preset_id].settings)
     if preset_id == "coding" and memory_bytes is not None:
         primary = recommend("coding", memory_bytes).primary
-        if primary is not None:
+        # A 16 GB Mac's pick streams from the SSD, which no estimate here covers: its
+        # context stays auto, for Splash to size.
+        if primary is not None and primary.model in _CODING_TARGETS:
             settings["serve.max_context"] = coding_context(memory_bytes, primary)
+        elif primary is not None:
+            settings["serve.max_context"] = "auto"
     return settings
 
 

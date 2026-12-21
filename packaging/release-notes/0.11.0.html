@@ -1,0 +1,18 @@
+<!--
+  Release notes for 0.11.0 (TEMPLATE.html says how these are used).
+-->
+<h2>Splashboard 0.11.0</h2>
+<p>Splashboard now requires Splash 1.9.0. Update the engine with <code>brew upgrade incoai/tap/splash</code>, or from Settings → About.</p>
+<ul>
+  <li>Serves Muse-Glimmer-1.5-30B, Splash 1.9.0's new dense model: a context of 1,048,576 tokens, images and video. The catalog offers its publisher's INT4 GGUF and an MLX conversion, with its publisher's own draft.</li>
+  <li>Chat sends MP4 and QuickTime clips, up to 64 MiB, to a model that takes video.</li>
+  <li>The menu bar menu stays open and in place while its live numbers update, now that it is a native menu. Thanks to <a href="https://github.com/tiagoflino">Tiago Fortunato Lino (@tiagoflino)</a> (<a href="https://github.com/arnavprabhu/splashboard/pull/6">#6</a>).</li>
+  <li>New settings: <b>GPU share</b> runs the GPU part of the time, so it draws less power and the fans stay quieter, at the cost of speed, and <b>LoRA adapter</b> applies a local PEFT adapter to a model. Thanks to <a href="https://github.com/tiagoflino">Tiago Fortunato Lino (@tiagoflino)</a> (<a href="https://github.com/arnavprabhu/splashboard/pull/5">#5</a>).</li>
+  <li>Also new: <b>Decode gap</b>, the longest a long prompt runs at a stretch while other replies stream. <b>Requests at once</b> now goes up to 64, and <b>Queue size</b> follows it unless you set one. <b>PLE file cache</b> and <b>Finish thinking</b> now offer Auto, On and Off, and your earlier choices carry over.</li>
+  <li>Models now offers whole BF16 and F16 variants and plain BF16 releases, which Splash 1.9.0 loads; only F32 is still refused. Model checks also work again with Splash 1.9.0's installer.</li>
+  <li>Status shows the GPU share and how many requests fit at 4K, 16K and 32K of context.</li>
+  <li>The setup wizard suggests models for 16 GB Macs, as Splash's own app does, and offers Muse Glimmer for chat from 36 GB.</li>
+  <li>Splash 1.9.0's persistent cache starts cold once after the upgrade; it refills by itself.</li>
+</ul>
+<p>Engine: <a href="https://github.com/incoai/splash">Splash</a> by inco.ai, 1.9.0 or newer (Homebrew <code>incoai/tap/splash</code>). Restart the server after upgrading Splash. Splashboard is not an inco.ai product.</p>
+<p>Splashboard is not notarized. On a first install, open it once from System Settings → Privacy &amp; Security → Open Anyway.</p>

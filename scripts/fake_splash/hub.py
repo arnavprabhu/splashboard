@@ -92,6 +92,7 @@ FLINT_SAFETENSORS = "RecursiveSI/flint"
 ORNITH_GGUF = "unsloth/Ornith-1.5-122B-GGUF"
 ORNITH_MLX = "ornith-ai/Ornith-1.5-122B-MLX-4bit"
 FLASH_NEXT_CODER = "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-Coder-GGUF"
+MUSE_GGUF = "meta-models/Muse-Glimmer-1.5-30B-GGUF"
 # The variant the fake installer publishes for each GGUF repository it serves.
 INSTALLED_VARIANT = {
     FLASH_NEXT_GGUF: "Q2_0",
@@ -99,6 +100,8 @@ INSTALLED_VARIANT = {
     FLINT_GGUF: "UD-Q4_K_XL",
     ORNITH_GGUF: "UD-Q4_K_XL",
     FLASH_NEXT_CODER: "IQ1_M",
+    # 1.9.0: its publisher's GGUF of Muse-Glimmer-1.5-30B, the variant Splash suggests.
+    MUSE_GGUF: "INT4-Q4_K",
 }
 
 _ROUTE_LOCK = threading.Lock()
@@ -147,8 +150,8 @@ def repository(repo_id: str, revision: str | None = None) -> tuple[models.Remote
         # 8-bit loads; 7-bit is one Splash's model-check refuses.
         config["quantization"]["bits"] = int(bits.group(1))
     if repo_id == FLINT_SAFETENSORS:
-        # RecursiveSI's release is BF16 safetensors, no quantization: Splash refuses
-        # it with requireQuantization's words, the same as it does any plain release.
+        # RecursiveSI's release is BF16 safetensors, no quantization, which Splash
+        # loads as 16-bit weights from 1.9.0 (refused before).
         del config["quantization"]
     if repo_id == MODELOPT_27B:
         del config["quantization"]

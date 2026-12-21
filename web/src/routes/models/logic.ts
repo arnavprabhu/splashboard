@@ -484,6 +484,15 @@ export function catalogSeed(memoryBytes = 0): Catalog {
           { format: 'gguf', label: t('models.format.gguf'), entries: [entry('unsloth/Inkling-2-Mini-GGUF', 'Inkling-2-Mini', 'gguf', t('models.seed.inkling_gguf'))] },
         ],
       },
+      // Muse-Glimmer-1.5-30B (Splash 1.9.0): dense, a 1,048,576-token window, images and video.
+      {
+        family: 'Muse-Glimmer-1.5-30B',
+        label: t('models.catalog.family.muse'),
+        groups: [
+          { format: 'mlx', label: t('models.format.mlx'), entries: [entry('mlx-community/Muse-Glimmer-1.5-30B-MLX-4bit', 'Muse-Glimmer-1.5-30B', 'mlx', t('models.seed.muse_mlx'))] },
+          { format: 'gguf', label: t('models.format.gguf'), entries: [entry('meta-models/Muse-Glimmer-1.5-30B-GGUF', 'Muse-Glimmer-1.5-30B', 'gguf', t('models.seed.muse_gguf'))] },
+        ],
+      },
     ],
   };
 }

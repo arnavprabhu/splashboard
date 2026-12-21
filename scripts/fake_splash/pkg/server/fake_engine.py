@@ -43,6 +43,8 @@ HEAD_DIMENSION = 256
 KV_PAGE_TOKENS = 32  # runtime/metal/abi/ExecutionGeometry.h SPLASH_TARGET_KV_BLOCK_TOKENS
 PREFILL_TOKEN_BUDGET = 2048  # SPLASH_PREFILL_TOKEN_BUDGET
 MAX_BATCH_WIDTH = 4  # model::ExecutionLimits::maximumBatchWidth
+# The most lanes --max-concurrent-requests gives (1.9.0; 8 before).
+MAX_CONCURRENT_LANES = 64
 PIPELINE_RESERVE = 256 * MIB  # runtime/model/Model.hpp kPipelineReserveBytes
 RUNTIME_RESERVE = 512 * MIB  # kRuntimeOverheadReserveBytes
 SPECULATIVE_SCRATCH_TOKENS = 64
@@ -99,7 +101,17 @@ FAMILY_GEOMETRY = {
     # 1.7.6: Flash-Next's architecture at the 35B-A3B's sizes, a full-attention
     # layer in four of 40 over 2 KV heads of 256 (Qwen4Exp.hpp kQwen4_35BLayout).
     "Qwen4-35B-A3B": (10, 2, 256, 21_000 * MIB, 760 * MIB),
+    # 1.9.0: Muse-Glimmer-1.5-30B, dense, whose 52 layers all attend over 2 KV heads
+    # of 128, 39 of them over a sliding window of 2,048 keys (MuseGlimmer.hpp).
+    "Muse-Glimmer-1.5-30B": (52, 2, 128, 18_000 * MIB, 900 * MIB),
 }
+# Muse Glimmer's sliding layers and its window, 2,048 tokens of 32-token pages.
+MUSE_WINDOWED_LAYERS = 39
+MUSE_WINDOW_PAGES = 64
+MUSE = "Muse-Glimmer-1.5-30B"
+# The dense families, whose prefill FFN the Neural Engine can take part of (1.9.0:
+# Muse Glimmer's SwiGLU as Qwen3.8-27B's, MuseGlimmer.hpp).
+DENSE_FAMILIES = frozenset({"Qwen3.8-27B", MUSE})
 # Inkling-2-Mini slides over 1023 tokens in 40 of its 48 applications
 # (Inkling2Loop.hpp `slidingWindow` 1024, `slidingWeightLayers`).
 INKLING_WINDOWED_LAYERS = 40
@@ -118,7 +130,7 @@ PLE_TABLE_BYTES = 28_800_000_000
 PLE_TABLE_BYTES_BY_FAMILY = {"Qwen3.8-Flash-Next": PLE_TABLE_BYTES, "Qwen4-35B-A3B": 11_500_000_000}
 # The families that default to BF16 activations (1.8.0: ModelDescriptor.mm
 # defaultActivations): Inkling 2 and Qwen4-35B-A3B; auto for the others.
-BF16_ACTIVATION_FAMILIES = frozenset({"Inkling-2-Mini", "Qwen4-35B-A3B"})
+BF16_ACTIVATION_FAMILIES = frozenset({"Inkling-2-Mini", "Qwen4-35B-A3B", MUSE})
 PLE_STORE_FLOOR = 64 * MIB
 SSD_READERS = 32
 # The Neural Engine FFN split (1.3.0) as the real engine set it up for the 27B on
@@ -376,13 +388,18 @@ class ServeSettings:
     # 1.7.4-1.8.0: --weights, --ple-file-cache, --cache-history-spacing,
     # --strict-thinking, --shutdown-timeout and --loop-adapter.
     weights: str = "original"
-    ple_file_cache: bool = False
+    # 1.9.0: on, off or auto (the default); 1.8.0's were on and off, default off.
+    ple_file_cache: str = "auto"
     cache_history_spacing: int = DEFAULT_CACHE_HISTORY_SPACING
-    strict_thinking: bool = False
+    # 1.8.1: auto, on or off (the default); the flag alone is on.
+    strict_thinking: str = "off"
     shutdown_timeout: float = 5.0
     loop_adapter: str | None = None
-    # 1.8.1's --gpu-share: the share of time the engine keeps the GPU at work.
+    # 1.8.1's --gpu-share: the share of time the engine keeps the GPU at work,
+    # which POST /v1/gpu-share changes while the server runs.
     gpu_share: int = 100
+    # 1.9.0's --decode-gap: the longest a prefill runs at once beside decoding requests.
+    decode_gap: int = 500
 
     @property
     def served_activations(self) -> str:
@@ -401,7 +418,7 @@ class ServeSettings:
     def ane_split(self) -> bool:
         """Whether the Neural Engine takes part of the prefill FFN: a dense target
         without --disable-ane (AneFfnStartup.cpp decide)."""
-        return _family(self.model) == "Qwen3.8-27B" and not _flash_next(self.model) and not self.disable_ane
+        return _family(self.model) in DENSE_FAMILIES and not _flash_next(self.model) and not self.disable_ane
 
 
 # chat_templates.py _reasoning (1.5.0) on Qwen3.8's template: each effort besides none
@@ -426,6 +443,8 @@ def _family(model: str) -> str:
         return "Inkling-2-Mini"
     if "qwen4" in name:
         return "Qwen4-35B-A3B"
+    if "muse" in name:
+        return MUSE
     # Ornith-1.5-122B is a fine-tune of Qwen3.5-122B-A10B, and that family (1.4.1).
     if "122b" in name:
         return "Qwen3.5-122B-A10B"
@@ -547,7 +566,7 @@ class Breakdown:
 class MemoryPlan:
     def __init__(self, settings: ServeSettings, config: FakeConfig, *, force_refusal: bool = False):
         family = _family(settings.model)
-        moe = family != "Qwen3.8-27B"
+        moe = family not in DENSE_FAMILIES
         self.family = family or "Qwen3.8-27B"
         geometry = FAMILY_GEOMETRY.get(family)
         # Full-attention KV layout: one layer in four, head_dim 256; the 1.4.1
@@ -558,10 +577,13 @@ class MemoryPlan:
             self.attention_layers, self.kv_heads, self.head_dimension = geometry[:3]
         self.flint = family == "Flint"
         self.inkling = family == "Inkling-2-Mini"
+        self.muse = family == MUSE
         # A target whose layers slide over a window (Flint's 35 of 49, Inkling's 40
         # of 48): its pages give up their K/V once every window has passed them.
-        self.windowed = self.flint or self.inkling
-        self.window_pages = FLINT_WINDOW_PAGES if self.flint else INKLING_WINDOW_PAGES
+        self.windowed = self.flint or self.inkling or self.muse
+        self.window_pages = (
+            FLINT_WINDOW_PAGES if self.flint else MUSE_WINDOW_PAGES if self.muse else INKLING_WINDOW_PAGES
+        )
         self.kv_format = settings.kv_format
         physical = config.physical_memory
         recommended = int(physical * 0.75)
@@ -635,7 +657,9 @@ class MemoryPlan:
         # A windowed page gives up its sliding layers' K/V once every window has
         # passed it (1.4.1 "Sliding windows"): a Slim page keeps the others' (14 of
         # Flint's 49 applications, 8 of Inkling's 48).
-        windowed_layers = FLINT_WINDOWED_LAYERS if self.flint else INKLING_WINDOWED_LAYERS
+        windowed_layers = (
+            FLINT_WINDOWED_LAYERS if self.flint else MUSE_WINDOWED_LAYERS if self.muse else INKLING_WINDOWED_LAYERS
+        )
         full_layers = self.attention_layers - windowed_layers
         self.slim_page_bytes = page * full_layers // self.attention_layers if self.windowed else 0
         self.window_floor_pages = self.window_pages + PREFILL_TOKEN_BUDGET // KV_PAGE_TOKENS + 1
@@ -661,7 +685,9 @@ class MemoryPlan:
             window = FLINT_CONTEXT_TOKENS
         elif self.inkling:
             window = INKLING_CONTEXT_TOKENS
-        elif family == "Qwen4-35B-A3B":
+        elif family in ("Qwen4-35B-A3B", MUSE):
+            # Qwen4-35B-A3B's window is its own (1.7.6), and Muse Glimmer's full layers
+            # have no RoPE to stretch (1.9.0): both serve 1,048,576 tokens.
             window = QWEN4_CONTEXT_TOKENS
         else:
             window = min(window, YARN_CONTEXT_TOKENS)
@@ -677,14 +703,17 @@ class MemoryPlan:
             "resident": resident,
             "spilled": spilled,
             "disk": disk,
+            # 1.9.0: the context --max-context asked for, 0 for auto.
+            "asked": 0,
             "bound": bound,
         }
+        self.lanes = min(MAX_CONCURRENT_LANES, max(1, getattr(settings, "max_concurrent_requests", 4)))
         # YaRN past the native window (Status.cpp appendRopeScaling).
         self.rope_scaling = (
             {"type": "yarn", "factor": window / MAX_CONTEXT_TOKENS, "original_context_tokens": MAX_CONTEXT_TOKENS}
             # Inkling-2-Mini has no RoPE to stretch, and Qwen4-35B-A3B's window is
             # its own (1.7.6).
-            if window > MAX_CONTEXT_TOKENS and not self.inkling and family != "Qwen4-35B-A3B"
+            if window > MAX_CONTEXT_TOKENS and not self.inkling and family not in ("Qwen4-35B-A3B", MUSE)
             else None
         )
 
@@ -711,7 +740,8 @@ class MemoryPlan:
     def lane_state_bytes(settings: ServeSettings) -> int:
         """One lane's state; --state-format bf16 (1.3.2) halves each recurrent state."""
         family = _family(settings.model)
-        state = {"Qwen3.6-35B-A3B": 96, "Qwen4-35B-A3B": 96, "Qwen3.5-122B-A10B": 140, "Flint": 2}.get(
+        # Muse Glimmer keeps no recurrent state: its lane's is 47 MiB (1.9.0 server.md).
+        state = {"Qwen3.6-35B-A3B": 96, "Qwen4-35B-A3B": 96, "Qwen3.5-122B-A10B": 140, "Flint": 2, MUSE: 47}.get(
             family, 160
         ) * MIB
         return state // 2 if settings.state_format == "bf16" else state
@@ -732,6 +762,13 @@ class MemoryPlan:
         # asked, serves less; zero when it serves as much.
         budget["default_lanes_context_tokens"] = 0
         budget["context_bounds"] = dict(self.context_bounds)
+        # 1.9.0: the requests that run at once at 4K, 16K and 32K tokens of context
+        # each, up to the context served (MemoryPlan.cpp typicalRequests).
+        budget["typical_requests"] = [
+            {"context_tokens": tokens, "requests": self.lanes}
+            for tokens in (4096, 16384, 32768)
+            if tokens <= self.window
+        ]
         # 1.7.4-1.8.0: the memory cached states may take, the requests this start
         # serves at once, the smallest KV extent, what more requests would take
         # and serve, and the model's page and window tables.
@@ -740,7 +777,7 @@ class MemoryPlan:
         budget["kv_smallest_extent_pages"] = budget["kv_extent_pages"]
         budget["more_requests_bytes"] = 0
         budget["more_requests_context_tokens"] = 0
-        if self.flint:
+        if self.flint or self.muse:
             # MemoryPlan.cpp toStatusJson (1.4.1): the Full pages a lane keeps; 1.8.0
             # dropped the Slim page's bytes with --kv-window-trim.
             budget["kv_window"] = {"floor_pages": self.window_floor_pages}
@@ -952,6 +989,8 @@ class FakeEngine:
     def __init__(self, settings: ServeSettings, config: FakeConfig):
         self.settings = settings
         self.config = config
+        # --gpu-share, which POST /v1/gpu-share changes while the server runs (1.8.1).
+        self.gpu_share = settings.gpu_share
         self.lock = threading.RLock()
         self.mode = os.environ.get("FAKE_SPLASH_MODE", "normal") or "normal"
         if self.mode not in MODES:
@@ -1083,6 +1122,16 @@ class FakeEngine:
         s = self.settings
         if _flint(s.model):
             return {"thinks": None, "efforts": [], "default": None}
+        if _family(s.model) == MUSE:
+            # Muse Glimmer's template (1.9.0) renders low, medium, high and xhigh as
+            # reasoning strengths, xhigh unless a request names one; none renders as low.
+            effort = s.default_reasoning_effort
+            names = {"minimal": "low", "none": "low", "max": "xhigh"}
+            return {
+                "thinks": True,
+                "efforts": ["low", "medium", "high", "xhigh"],
+                "default": names.get(effort, effort) if effort is not None else "xhigh",
+            }
         dense = _family(s.model) == "Qwen3.8-27B" and not _flash_next(s.model)
         names = QWEN38_EFFORT_NAMES if dense else {}
         reasoning = {
@@ -1202,7 +1251,7 @@ class FakeEngine:
         if s.ane_split:
             log_startup("Setting up the Neural Engine FFN split (splash serve --disable-ane keeps the FFN on the GPU).")
             log_startup(f"Neural Engine FFN split {ANE_SPLIT_REASON}.")
-        elif _family(s.model) == "Qwen3.8-27B" and not _flash_next(s.model):
+        elif _family(s.model) in DENSE_FAMILIES and not _flash_next(s.model):
             log_startup(f"The GPU runs the prefill FFN alone, {ANE_OFF_GIVEN}.")
         if plan.breakdown.state_staging_bytes:
             self._open_disk_tier(plan)
@@ -1359,7 +1408,7 @@ class FakeEngine:
         """RuntimeResources.mm reportVerifyRows (lines 403-411): a MoE target's
         rows follow the verify budget unless --verify-rows all."""
         name = self._model_name()
-        moe = name != "Qwen3.8-27B"
+        moe = name not in DENSE_FAMILIES
         if self.settings.verify_rows == "all":
             log_startup("Decode cycles verify every row of the draft's block (--verify-rows all).")
         elif moe:
@@ -1627,6 +1676,13 @@ class FakeEngine:
                 f"Weights released after {self.idle_release_seconds:g} s without a request; "
                 "the next request restores them"
             )
+
+    def set_gpu_share(self, percent: int) -> dict:
+        """Backend.set_gpu_share (1.8.1): the engine takes the share from its next
+        command on, and a restart keeps it; the answer is the status's section."""
+        with self.lock:
+            self.gpu_share = percent
+            return {"percent": percent, "paused_ms": 0.0}
 
     def release_on_request(self) -> dict:
         """POST /v1/memory/release (1.3.2, NativeRuntime.cpp handleRelease): the
@@ -2225,6 +2281,10 @@ class FakeEngine:
                 "hit_rows": unique - read,
                 "read_rows": read,
                 "hit_rate": (unique - read) / unique if unique else 0.0,
+                # 1.9.0: stages and rows read from the SSD, and those read through the file cache.
+                "read_stages": tokens // PREFILL_TOKEN_BUDGET + 1 if read else 0,
+                "cached_stages": 0,
+                "cached_read_rows": 0,
                 "stage_ms": _latency(0.4, tokens),
             }
         reads = uses["prefill"]["read_rows"] + uses["decode"]["read_rows"]
@@ -2244,6 +2304,10 @@ class FakeEngine:
             "prefetch_requested_rows": 0,
             "prefetch_read_rows": 0,
             "prefetch_dropped_rows": 0,
+            # 1.9.0: the file cache --ple-file-cache reads through (on or auto); null when off.
+            "file_cache": (
+                None if self.settings.ple_file_cache == "off" else {"bytes": 0, "cached": 0, "samples": 0, "drops": 0}
+            ),
             "poisoned": False,
             "failure": "",
         }
@@ -2506,6 +2570,9 @@ class FakeEngine:
                 "stalled_wait_ms": 0.0,
             },
             # 1.6.0: the loop's stall budget (runtime/Supervision.hpp) and its host time a tick.
+            # 1.8.1: the share of the time the loop keeps the GPU at work, and the
+            # time its pauses held commands back.
+            "gpu_share": {"percent": self.gpu_share, "paused_ms": 0.0},
             "loop": {
                 "max_tick_ms": round(1000.0 / max(1.0, cfg.tokens_per_second), 3),
                 "stall_budget_ms": 30000,
@@ -2602,7 +2669,7 @@ class FakeEngine:
                 "minimum_rows": ANE_MINIMUM_ROWS if s.ane_split else 0,
                 "reason": ANE_SPLIT_REASON
                 if s.ane_split
-                else (ANE_OFF_GIVEN if _family(s.model) == "Qwen3.8-27B" else ANE_NOT_DENSE),
+                else (ANE_OFF_GIVEN if _family(s.model) in DENSE_FAMILIES else ANE_NOT_DENSE),
                 "split_commands": ane["split_commands"],
                 "reruns": 0,
                 "ane_ms": round(ane["ane_ms"], 6),
@@ -2755,12 +2822,14 @@ class FakeEngine:
                 "restore_skipped": 0,
                 "resets": 0,
             },
+            # 1.9.0: each measured lane count's residual step time, null before its first cycle.
+            "step_residual_ms": {f"b{lanes}": (0.0 if c[f"b{lanes}"] else None) for lanes in range(1, 5)},
             # Status.cpp (1.4.0): the rows decode cycles verify; a dense target
             # verifies all of them.
             "verify_rows": (
                 "all"
                 if getattr(s, "verify_rows", "auto") == "all"
-                or (_family(s.model) == "Qwen3.8-27B" and not _flash_next(s.model))
+                or (_family(s.model) in DENSE_FAMILIES and not _flash_next(s.model))
                 else "auto"
             ),
             "model_timing": {
@@ -2787,6 +2856,8 @@ class FakeEngine:
                 "total_residual_wait_ms": 0.0,
             },
             "images": {
+                # 1.9.0: the pixels requests asked the engine to encode.
+                "pixels_requested": c["image_encodes"] * 1024 * 1024,
                 "encodes": c["image_encodes"],
                 "embedding_reuses": 0,
                 "embedding_evictions": 0,
@@ -2808,7 +2879,7 @@ class FakeEngine:
                 "decode_batches": c["decode_batches"],
                 "decode_batches_by_width": {k: c[k] for k in ("b1", "b2", "b3", "b4")},
                 # 1.6.0: how the scheduler shares commands between prefill and decode.
-                "decode_gap_target_ms": 500,
+                "decode_gap_target_ms": s.decode_gap,
                 "contended_prefill_ms": _latency(260.0, 0),
                 "prefill_units": c["prefill_batches"],
                 "pass_commands": 0,
@@ -2816,6 +2887,23 @@ class FakeEngine:
                 "bound_cuts": 0,
                 "index_page_conflicts": 0,
                 "replans": 0,
+                # 1.9.0: what sized each prefill unit (Status.cpp kUnitCauseNames).
+                "prefill_unit_causes": {
+                    cause: {
+                        "ms": _latency(260.0 if cause == "uncontended" else 0.0, units),
+                        "rows": c["prefill_rows"] if cause == "uncontended" else 0,
+                        "lanes": units,
+                        "overdue_leaders": 0,
+                        "long_prompt_ms": 0,
+                    }
+                    for cause, units in (
+                        ("uncontended", c["prefill_batches"]),
+                        ("cut", 0),
+                        ("floor", 0),
+                        ("rest", 0),
+                        ("group_pass", 0),
+                    )
+                },
             },
             "active_requests": active_requests,
             "requests": {k: c[k] for k in ("submitted", "completed", "cancelled", "timed_out", "failed")},
@@ -2866,6 +2954,8 @@ class FakeEngine:
                 # 1.7.0: a prefill that ran the row classes the start uses.
                 "prefill_row_classes": True,
                 "memory_limited_steps": [],
+                # 1.9.0: steps the start prepared without running them.
+                "prepared_steps": [],
                 "detail": "",
             },
             "metal": {
