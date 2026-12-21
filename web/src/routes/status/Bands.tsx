@@ -1,6 +1,6 @@
 /**
  * The lower Status bands: Active requests, Memory, SSD streaming, Neural Engine, Cache, Scheduler &
- * admission, Latency and Claude Code. Field names are Splash's `/status` schema 6
+ * admission, Latency and Claude Code. Field names are Splash's `/status` schema 8
  * (runtime/engine/Status.cpp, server/latency.py; `weights` since 1.2.1, `ane_ffn` since 1.3.0,
  * `active_requests` and the SSD cache's live limit and write gate since 1.3.2, the streamed
  * stores, `kv_spill` and `kv_mode` since 1.4.0). Loaded lazily: they sit below the fold.
@@ -51,6 +51,12 @@ import {
 
 const bytes = (v: number | null) => (v === null ? DASH : formatBytes(v));
 const count = (v: number | null) => (v === null ? DASH : formatCount(v));
+
+/** A folded band's one line: the parts it has, " · " apart. */
+function joinSummary(parts: readonly (ComponentChildren | null | undefined)[]): string | null {
+  const text = parts.filter((p) => typeof p === 'string' && p !== '') as string[];
+  return text.length ? text.join(' · ') : null;
+}
 
 export interface BandsProps {
   raw: Record<string, unknown> | null;
@@ -234,6 +240,7 @@ export function MemoryBand({ raw, stopped }: BandsProps) {
   const growth = rawGet(raw, 'memory_governor.growth_allowed');
   const healthy = rawGet(raw, 'metal.healthy');
   const ram = systemInfo.value?.memory_bytes ?? null;
+  const pressureText = typeof pressure === 'string' ? t(`bands.memory.pressure.${pressure as 'normal'}`) || pressure : null;
   const items: KeyValueItem[] = [
     {
       key: 'charged',
@@ -280,10 +287,7 @@ export function MemoryBand({ raw, stopped }: BandsProps) {
     {
       key: 'pressure',
       label: t('bands.memory.pressure'),
-      value:
-        typeof pressure === 'string'
-          ? t(`bands.memory.pressure.${pressure as 'normal'}`) || pressure
-          : null,
+      value: pressureText,
       accent: pressure === 'critical',
       meta: typeof rawGet(raw, 'memory_pressure') === 'string' ? t('bands.memory.top_pressure', { v: String(rawGet(raw, 'memory_pressure')) }) : undefined,
     },
@@ -313,7 +317,17 @@ export function MemoryBand({ raw, stopped }: BandsProps) {
     { key: 'fits', label: t('bands.memory.fits'), value: typicalRequests(raw) },
   ];
   return (
-    <Section label={t('bands.memory.label')} id="memory">
+    <Section
+      label={t('bands.memory.label')}
+      id="memory"
+      fold={{
+        summary: joinSummary([
+          charged !== null && limit !== null ? t('bands.fold.memory', { c: formatBytes(charged), l: formatBytes(limit) }) : null,
+          rawNum(raw, 'memory_governor.headroom_bytes') === null ? null : t('bands.fold.headroom', { v: bytes(rawNum(raw, 'memory_governor.headroom_bytes')) }),
+          pressureText ? t('bands.fold.pressure', { v: pressureText }) : null,
+        ]),
+      }}
+    >
       <div class="stack">
         {groupMissing(raw, 'memory_governor') ? (
           <p class="meta">{t('bands.bands.not_reported')}</p>
@@ -538,7 +552,16 @@ export function NeuralEngineBand({ raw, stopped }: BandsProps) {
       { key: 'reruns', label: t('bands.ane.reruns'), value: count(rawNum(raw, 'ane_ffn.reruns')), meta: t('bands.ane.reruns_meta') },
     );
   return (
-    <Section label={label} id="neural-engine">
+    <Section
+      label={label}
+      id="neural-engine"
+      fold={{
+        summary: joinSummary([
+          items[0]?.value ?? null,
+          known === 'split' && share !== null ? t('bands.ane.share_v', { p: formatPercent(share) }) : null,
+        ]),
+      }}
+    >
       <div class="stack">
         <KeyValue items={items} label={label} />
         <RecalibrateAnEButton raw={raw} />
@@ -639,7 +662,17 @@ export function CacheBand({ raw, stopped }: BandsProps) {
   ];
   const used = rawNum(raw, 'disk.used_bytes');
   return (
-    <Section label={t('bands.cache.label')} id="cache">
+    <Section
+      label={t('bands.cache.label')}
+      id="cache"
+      fold={{
+        summary: joinSummary([
+          t('bands.fold.kv', { a: count(rawNum(raw, 'kv.pages_active')), t: count(rawNum(raw, 'kv.pages_allocated')) }),
+          diskOn ? t('bands.fold.ssd', { u: bytes(used), l: bytes(limit) }) : t('bands.fold.ssd_off'),
+          anyFailure ? t('bands.fold.failures') : null,
+        ]),
+      }}
+    >
       <KeyValue
         label={t('bands.cache.label')}
         items={[
@@ -841,7 +874,16 @@ export function SchedulerBand({ raw, stopped }: BandsProps) {
   const maxWidth = Math.max(1, ...widths.map(([, v]) => v ?? 0));
   const list = widths.map(([w, v]) => `${w} ${count(v)}`).join(' · ');
   return (
-    <Section label={t('bands.sched.label')} id="scheduler">
+    <Section
+      label={t('bands.sched.label')}
+      id="scheduler"
+      fold={{
+        summary: joinSummary([
+          t('bands.fold.sched', { d: n('scheduler.decoding'), p: n('scheduler.prefilling'), w: n('admission.waiting') }),
+          gpuShareItem(raw).value ? t('bands.fold.gpu_share', { v: String(gpuShareItem(raw).value) }) : null,
+        ]),
+      }}
+    >
       <KeyValue
         label={t('bands.sched.label')}
         items={[
@@ -948,9 +990,21 @@ export function LatencyBand({ raw, stopped }: BandsProps) {
   });
   const approx = (v: number | null, c: number) => (c === 0 || v === null ? DASH : t('bands.latency.approx', { v: formatMs(v) }));
   const ttft = ttftParts(raw);
+  const ttftRow = rows.find((r) => r.stage === 'http_ttft');
+  const outRow = rows.find((r) => r.stage === 'output_interval');
   const buckets = stageBuckets(rawGet(raw, `latency.${rawStage}`));
   return (
-    <Section label={t('bands.latency.label')} id="latency" meta={t('bands.latency.note')}>
+    <Section
+      label={t('bands.latency.label')}
+      id="latency"
+      meta={t('bands.latency.note')}
+      fold={{
+        summary: joinSummary([
+          ttftRow && ttftRow.count > 0 ? t('bands.fold.ttft', { v: approx(ttftRow.p50, ttftRow.count) }) : null,
+          outRow && outRow.count > 0 ? t('bands.fold.interval', { v: approx(outRow.p50, outRow.count) }) : null,
+        ]),
+      }}
+    >
       <div class="stack">
         <Table
           caption={t('bands.latency.caption')}
@@ -1034,7 +1088,7 @@ export function ClaudeBand({ models }: { models: readonly string[] }) {
     context: e?.maximum_context_tokens ?? null,
   });
   return (
-    <Section label={t('bands.claude.label')} id="claude">
+    <Section label={t('bands.claude.label')} id="claude" fold={{ summary: command ? <span class="mono">$ {command}</span> : null }}>
       <div class="stack">
         {!active && <Banner tone="info">{t('bands.claude.stopped')}</Banner>}
         {options.length > 0 ? (

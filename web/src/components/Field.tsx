@@ -31,13 +31,16 @@ export interface FieldProps {
   children: (ids: { id: string; describedBy: string }) => ComponentChildren;
 }
 
-/** Settings field row: label, help, flag, source chip, Restart badge, "?" disclosure, inline error. */
+/** Settings field row: label, help, source chip (when not the default), Restart badge, "?" disclosure with
+ * the flag, inline error. */
 export function Field({ label, help, flag, source, restart, more, error, restartLabel, badges, warnings, children }: FieldProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const helpId = `${id}-help`;
   const errorId = `${id}-error`;
   const moreId = `${id}-more`;
+  // A value at its default is the usual case and needs no badge; one set globally or for this model says so.
+  const shownSource = source && source !== 'default' ? source : undefined;
   const describedBy = [help ? helpId : '', error ? errorId : ''].filter(Boolean).join(' ');
   return (
     <div class="field" data-invalid={error ? 'true' : undefined}>
@@ -59,10 +62,11 @@ export function Field({ label, help, flag, source, restart, more, error, restart
             </button>
           )}
         </div>
-        {flag && <code class="meta flag">{flag}</code>}
-        {(source || restart || badges) && (
+        {/* The flag sits behind "?" with the rest of the detail; a field without one shows it here. */}
+        {flag && !more && <code class="meta flag">{flag}</code>}
+        {(shownSource || restart || badges) && (
           <div class="field-badges">
-            {source && <Tag tone={source === 'default' ? 'mute' : 'ink'}>{SOURCE_LABEL[source]}</Tag>}
+            {shownSource && <Tag tone="ink">{SOURCE_LABEL[shownSource]}</Tag>}
             {restart && <Tag title="Changing this restarts the engine">{restartLabel ?? 'Restart'}</Tag>}
             {badges}
           </div>
@@ -85,9 +89,10 @@ export function Field({ label, help, flag, source, restart, more, error, restart
             {`! ${w}`}
           </p>
         ))}
-        {more && open && (
-          <div class="field-more" id={moreId}>
-            {more}
+        {more && (
+          <div class="field-more" id={moreId} hidden={!open}>
+            {flag && <code class="meta flag">{flag}</code>}
+            {open && more}
           </div>
         )}
       </div>

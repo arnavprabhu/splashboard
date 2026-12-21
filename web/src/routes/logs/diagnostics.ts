@@ -8,10 +8,11 @@ import type { DiagnosticsBundle, DoctorReport, TraceItem } from '../../api/model
 import { formatBytes, formatMs } from '../../lib/format';
 import { t } from '../../strings/logs';
 
-/** L4: these `/status` groups open by default, the rest collapsed. */
-export const STATUS_OPEN_KEYS = ['transport', 'memory_governor', 'scheduler'] as const;
-/** The `/status` schema this GUI reads (splash/runtime/engine/Status.cpp). */
-export const STATUS_SCHEMA = 6;
+/** The `/status` groups open by default: only the transport's few lines. The large groups
+ * (memory governor, scheduler) open on a click or with Expand all, so the document stays scannable. */
+export const STATUS_OPEN_KEYS = ['transport'] as const;
+/** The `/status` schema this GUI reads (splash/runtime/engine/Status.cpp; 8 from Splash 1.6.0). */
+export const STATUS_SCHEMA = 8;
 export const STATUS_REFRESH_MS = 5000;
 
 /** `*_bytes` leaves get a byte size, `*_ms` leaves a duration. */

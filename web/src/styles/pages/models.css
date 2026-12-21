@@ -45,6 +45,8 @@
 .dlr-entry-name { margin: 0; overflow-wrap: anywhere; }
 .dlr-entry-tags { gap: 6px 10px; align-items: center; }
 .dlr-entry-meta { overflow-wrap: anywhere; margin: 0; }
+/* An entry's note is a sentence: set in sentence case so a paragraph doesn't read as one long label. */
+.dlr-entry-note { margin: 0; font-size: 15px; font-weight: 400; text-transform: none; max-width: 72ch; }
 .dlr-id { flex: 1 1 320px; min-width: 0; }
 .dlr-result { border-top: var(--rule-minor) solid var(--rule); padding-top: 12px; }
 .dlr-plan-files { list-style: none; margin: 0; padding: 0; } .dlr-plan-files > li { gap: 6px 12px; border-bottom: var(--rule-minor) solid var(--rule); padding: 4px 0; overflow-wrap: anywhere; }

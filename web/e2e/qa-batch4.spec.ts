@@ -40,6 +40,8 @@ test.describe('desktop, long IDs', () => {
           .filter((el) => el.offsetParent && /^[\w./:~@-]{12,80}$/.test(el.textContent?.trim() ?? ''))
           .filter((el) => {
             const cs = getComputedStyle(el);
+            // A one-line ID cut with an ellipsis (the header's model) carries its full text in its title.
+            if (cs.textOverflow === 'ellipsis' && el.title) return false;
             probe.style.font = cs.font;
             probe.style.letterSpacing = cs.letterSpacing;
             const longest = Math.max(...(el.textContent ?? '').trim().split(/(?<=[/:])/).map((seg) => ((probe.textContent = seg), probe.getBoundingClientRect().width)));

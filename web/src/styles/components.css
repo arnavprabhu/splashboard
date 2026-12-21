@@ -23,19 +23,29 @@
 
 .navband-meta {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 12px;
   flex: 1 1 260px;
   min-width: 0;
 }
 
-.navband-item {
-  display: inline-flex;
-  /* A wrapped model ID keeps its trailing separator on its last line. */
-  align-items: last baseline;
-  gap: 10px;
+.navband-meta > * {
+  flex: none;
+}
+
+/* A long model ID gives way first; its full text is in the title. */
+.navband-model {
+  flex: 0 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.navband-version {
+  color: var(--mute);
+  white-space: nowrap;
 }
 
 .navband-links {
@@ -58,15 +68,15 @@
   border-bottom-color: var(--acc);
 }
 
+/* A text link like the others: the header has one accent (the current page) and no filled blocks. */
 .theme-toggle {
-  background: var(--ink);
-  color: var(--bg);
-  padding: 6px 12px;
+  padding: 4px 0;
+  border-bottom: var(--rule-major) solid transparent;
   white-space: nowrap;
 }
 
 .theme-toggle:hover {
-  opacity: 0.85;
+  border-bottom-color: var(--rule);
 }
 
 .subnav {
@@ -133,21 +143,21 @@
 /* ---------- page header ---------- */
 
 .page-head {
-  padding: clamp(28px, 5vw, 56px) var(--gutter) clamp(20px, 3vw, 32px);
+  padding: clamp(20px, 3vw, 36px) var(--gutter) clamp(16px, 2vw, 24px);
 }
 
 .page-title {
   overflow-wrap: anywhere;
 }
 
-/* Cap the display size so the longest word fits the page width (0.54em ≈ one Archivo 900/72% capital).
-   Above the cap the type scale's clamp applies unchanged; `anywhere` stays as the last resort. */
-.page-title.display-l {
-  font-size: min(clamp(64px, 12.5vw, 160px), calc((100vw - 2 * var(--gutter)) / (var(--title-ch, 1) * 0.54)));
-}
-
+/* Page titles keep the display face (900, 72% width, uppercase) at about half the poster size, so a
+   page's content starts on the first screen; the nav already names the page. The cap keeps the
+   longest word inside the page width (0.54em ≈ one Archivo 900/72% capital); `anywhere` stays as the
+   last resort. */
+.page-title.display-l,
 .page-title.display-m {
-  font-size: min(clamp(56px, 10.5vw, 132px), calc((100vw - 2 * var(--gutter)) / (var(--title-ch, 1) * 0.54)));
+  font-size: min(clamp(40px, 5.5vw, 76px), calc((100vw - 2 * var(--gutter)) / (var(--title-ch, 1) * 0.54)));
+  line-height: 0.9;
 }
 
 /* ---------- numbers band ---------- */
@@ -1706,3 +1716,58 @@ a > .acc[aria-hidden='true'] { white-space: nowrap; }
 .mcp-secret[data-removed] > .mono:first-child { text-decoration: line-through; color: var(--mute); }
 .mcp-secret > .mono { overflow-wrap: anywhere; }
 .mcp-secret-summary { white-space: pre-line; overflow-wrap: anywhere; }
+
+/* ---------- folded bands ---------- */
+/* A folded band is one line: its label and a summary. Consecutive folded bands sit on minor rules,
+   so a run of them reads as one list under the last major rule. */
+.band-fold {
+  padding-block: 0;
+}
+.band-fold + .band-fold {
+  border-top-width: var(--rule-minor);
+}
+.fold-summary {
+  list-style: none;
+  cursor: pointer;
+  padding-block: clamp(16px, 2vw, 22px);
+}
+.fold-summary::-webkit-details-marker {
+  display: none;
+}
+.fold-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.fold-summary .label {
+  margin: 0;
+}
+.fold-summary .disclosure-glyph {
+  transition: transform 0.2s ease;
+}
+.band-fold details[open] > .fold-summary .disclosure-glyph {
+  transform: rotate(90deg);
+}
+.fold-summary:hover .fold-label {
+  color: var(--acc);
+}
+.fold-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fold-body {
+  padding-bottom: var(--section-y);
+}
+.field-more > .flag {
+  display: block;
+  margin-bottom: 6px;
+}
+/* Eight stats sit four by two, not six and a ragged two. */
+.numbers-grid:has(> :nth-child(8):last-child) {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+}
+/* A folded band's command reads as typed. */
+.fold-line .mono {
+  text-transform: none;
+}

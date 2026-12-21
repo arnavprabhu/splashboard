@@ -136,15 +136,15 @@ function EntryRow({ e, index, installedIds, memory, onDetails }: { e: CatalogEnt
   // Choosing in the Variant menu selects; only the button downloads (Enter on the menu never starts a download).
   const [picked, setPicked] = useState<string | null>(null);
   const choice = variants.find((v) => v.name === (picked ?? rec)) ?? loadable[0] ?? null;
+  // The row says what decides a pick: the ID, the memory it needs and whether it sees images. The
+  // recommended variant is on the Download button, the variant count in its menu, and the license in
+  // Details; the speed note joins the entry's own note on the line below.
   const meta = [
     e.repo_id,
     e.memory_need_bytes ? t("downloader.needs", { size: formatBytes(e.memory_need_bytes) }) : null,
-    variants.length ? t("downloader.variants", { n: variants.length }) : null,
-    rec ? t("downloader.recommended_variant", { name: rec }) : null,
     e.vision === true ? t("downloader.vision") : e.vision === false ? t("downloader.text_only") : null,
-    e.license,
-    e.perf_note,
   ].filter(Boolean);
+  const note = [e.notes, e.perf_note].filter(Boolean).join(" ");
   const [loading, setLoading] = useState(false);
   // `download_bytes` is what the pick fetches (target + draft + vision, as /inspect's plan);
   // `size_bytes` is only the weights, so it is labelled as such (bug: "Download · 15 GB" fetched 19.93 GB).
@@ -180,7 +180,7 @@ function EntryRow({ e, index, installedIds, memory, onDetails }: { e: CatalogEnt
           <span key={i}> · {m}</span>
         ))}
       </p>
-      {e.notes && <p class="meta">{e.notes}</p>}
+      {note && <p class="meta dlr-entry-note">{note}</p>}
       <div class="cluster">
         {loadId && (
           <Button

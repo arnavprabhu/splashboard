@@ -145,13 +145,14 @@ describe('Toggle', () => {
 });
 
 describe('Field', () => {
-  it('shows flag verbatim, source chip, restart badge, error and the ? disclosure', () => {
+  it('keeps the flag behind ?, shows the source chip, restart badge and error', () => {
     render(
       <Field label="SSD cache" help="0 disables." flag="--max-cache-disk" source="model" restart error="Bad size" more={<p>Deeper text</p>}>
         {({ id, describedBy }) => <input id={id} aria-describedby={describedBy} />}
       </Field>,
     );
-    expect(screen.getByText('--max-cache-disk')).toBeTruthy();
+    // The flag is verbatim, inside the closed "?" detail.
+    expect(screen.getByText('--max-cache-disk').closest('.field-more')?.hasAttribute('hidden')).toBe(true);
     expect(screen.getByText('This model')).toBeTruthy();
     expect(screen.getByText('Restart')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toBe('Bad size');
@@ -159,7 +160,17 @@ describe('Field', () => {
     expect(input.getAttribute('aria-describedby')?.split(' ')).toHaveLength(2);
     expect(screen.queryByText('Deeper text')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'More about SSD cache' }));
-    expect(screen.getByText('Deeper text')).toBeTruthy();
+    expect(screen.getByText('Deeper text').closest('.field-more')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('shows no source chip for a value at its default, and the flag inline without a ? detail', () => {
+    render(
+      <Field label="Port" flag="--port" source="default">
+        {({ id }) => <input id={id} />}
+      </Field>,
+    );
+    expect(screen.queryByText('Default')).toBeNull();
+    expect(screen.getByText('--port').closest('.field-more')).toBeNull();
   });
 });
 

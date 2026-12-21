@@ -227,7 +227,7 @@ function RawStatus() {
           </Button>
         </div>
         {schemaVersion !== null && schemaVersion !== STATUS_SCHEMA && (
-          <Banner tone="info">{t("logs.diag.raw_schema", { schema: schemaVersion })}</Banner>
+          <Banner tone="info">{t("logs.diag.raw_schema", { schema: schemaVersion, known: STATUS_SCHEMA })}</Banner>
         )}
         {!running ? (
           <>

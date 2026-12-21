@@ -32,7 +32,7 @@ export const releaseMemory = () => api.post<MemoryReleased>('/engine/release-mem
  * only). 409 when it has no such pass to calibrate or when --disable-ane is on. */
 export const recalibrateAnE = (force = false) =>
   api.post<EngineView>(force ? '/engine/recalibrate-ane?force=true' : '/engine/recalibrate-ane');
-/** Raw Splash /status (schema 6, any shape); 503 while the engine is not running. */
+/** Raw Splash /status (schema 8, any shape); 503 while the engine is not running. */
 export const rawStatus = (signal?: AbortSignal) => api.get<Record<string, unknown>>('/engine/status', undefined, signal);
 
 // ---------- metrics ----------
