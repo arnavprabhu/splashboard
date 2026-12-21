@@ -11,7 +11,9 @@ import { Menu, type MenuItem } from '../../components/Menu';
 import { StatusChip } from '../../components/StatusChip';
 import { DASH, formatBytes, formatDuration, formatPercent, formatRelativeTime, formatTokens, formatTokPerSec } from '../../lib/format';
 import { liveSample } from '../../store/live';
+import { modelSettingsPath } from '../../lib/model-id';
 import { t } from '../../strings/status';
+import { canRecalibrateAnE, canReleaseMemory, runRecalibrateAnE, runReleaseMemory } from './engine-actions';
 import { useEngineCalls, type EngineCall } from './actions';
 import { formatLabel, headerActions, metaKeys, needsConfirm, shortName, stateGroup, viewOf, type HeaderAction } from './logic';
 
@@ -64,10 +66,12 @@ export interface HeaderProps {
   models: readonly InstalledModel[] | null;
   modelsFailed: boolean;
   persistentCache: boolean;
+  /** Splash's raw /status, for the actions in the More menu; null before it arrives. */
+  raw?: unknown;
 }
 
 /** Header band: model name, chip, meta, actions per state. */
-export function StatusHeader({ engine: e, models, modelsFailed, persistentCache }: HeaderProps) {
+export function StatusHeader({ engine: e, models, modelsFailed, persistentCache, raw = null }: HeaderProps) {
   const [, navigate] = useLocation();
   const state = e?.state ?? null;
   const group = stateGroup(state);
@@ -149,6 +153,17 @@ export function StatusHeader({ engine: e, models, modelsFailed, persistentCache 
     return [{ items: [...list, ...placeholder] }, { items: [openModels] }];
   };
 
+  // The engine actions that otherwise live in folded bands, and the model's own settings.
+  const moreItems: MenuItem[] = [
+    ...(canReleaseMemory(state, raw)
+      ? [{ key: 'release', label: t('status.actions.release'), detail: t('status.engine.release_hint'), onSelect: () => void runReleaseMemory() }]
+      : []),
+    ...(canRecalibrateAnE(raw)
+      ? [{ key: 'recalibrate', label: t('status.actions.recalibrate'), detail: t('status.engine.recalibrate_hint'), onSelect: () => void runRecalibrateAnE() }]
+      : []),
+    ...(model ? [{ key: 'model-settings', label: t('status.actions.model_settings'), onSelect: () => navigate(modelSettingsPath(model)) }] : []),
+  ];
+
   const capture = startupCapture.value;
   const showCapture = (group === 'live' || group === 'frozen') && capture && capture.key === sessionKey(e) && (capture.lines.length > 0 || capture.command);
 
@@ -213,6 +228,9 @@ export function StatusHeader({ engine: e, models, modelsFailed, persistentCache 
             </Button>
           );
         })}
+        {moreItems.length > 0 && (
+          <Menu label={t('status.actions.more')} variant="outline" disabled={pending !== null} items={moreItems} align="end" testId="status-more" />
+        )}
       </div>
       {showCapture && capture && (
         <Disclosure summary={t('status.startup_log')}>

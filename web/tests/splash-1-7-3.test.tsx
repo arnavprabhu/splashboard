@@ -5,7 +5,8 @@
  */
 import { render } from '@testing-library/preact';
 import { describe, expect, it } from 'vitest';
-import { CacheBand, canRecalibrateAnE } from '../src/routes/status/Bands';
+import { CacheBand } from '../src/routes/status/Bands';
+import { canRecalibrateAnE } from '../src/routes/status/engine-actions';
 
 const GiB = 1024 ** 3;
 const disk = (extra: Record<string, unknown> = {}) => ({

@@ -8,7 +8,6 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import { Link } from 'wouter-preact';
-import { ApiError } from '../../api/client';
 import { Banner } from '../../components/Banner';
 import { CodeBlock } from '../../components/CodeBlock';
 import { copyText } from '../../components/CopyButton';
@@ -23,7 +22,9 @@ import { useApi } from '../../lib/use-api';
 import { engine, settings } from '../../store';
 import { liveSample, loadSystem, systemInfo } from '../../store/live';
 import { t } from '../../strings/bands';
-import { fetchApiKey, modelProfiles, recalibrateAnE, releaseMemory } from './api';
+import { t as ts } from '../../strings/status';
+import { fetchApiKey, modelProfiles } from './api';
+import { canRecalibrateAnE, canReleaseMemory, runRecalibrateAnE, runReleaseMemory } from './engine-actions';
 import {
   FAILURE_FIELDS,
   STAGES,
@@ -171,14 +172,7 @@ export function ActiveRequestsBand({ raw, stopped }: BandsProps) {
 
 // ---------- Memory ----------
 
-/** Whether "Release memory" applies: a model is loaded and its weights are in memory. */
-export function canReleaseMemory(state: string | null | undefined, raw: unknown): boolean {
-  if (state !== 'ready' && state !== 'busy') return false;
-  return rawGet(raw, 'weights.released') !== true;
-}
-
-/** Release memory now (POST /engine/release-memory). The manager's 409s (busy, no model) are
- * plain advice, so they show as a toast of their own; anything else is an error. */
+/** Release memory now, with its hint. */
 export function ReleaseMemoryButton({ raw }: { raw: unknown }) {
   const [busy, setBusy] = useState(false);
   if (!canReleaseMemory(engine.value?.state, raw)) return null;
@@ -193,11 +187,7 @@ export function ReleaseMemoryButton({ raw }: { raw: unknown }) {
         onClick={async () => {
           setBusy(true);
           try {
-            await releaseMemory();
-            toast(t('bands.memory.released_toast'));
-          } catch (err) {
-            if (err instanceof ApiError && err.status === 409) toast(err.message);
-            else toastError(t('bands.memory.release_failed'), err);
+            await runReleaseMemory();
           } finally {
             setBusy(false);
           }
@@ -205,7 +195,7 @@ export function ReleaseMemoryButton({ raw }: { raw: unknown }) {
       >
         {busy ? t('bands.memory.releasing') : t('bands.memory.release')}
       </button>
-      <span class="meta">{t('bands.memory.release_hint')}</span>
+      <span class="meta">{ts('status.engine.release_hint')}</span>
     </span>
   );
 }
@@ -467,18 +457,7 @@ export function StreamingBand({ raw, stopped }: BandsProps) {
 export const ANE_DISABLED_REASON = 'as given';
 const ANE_STATES = ['split', 'off', 'stopped'] as const;
 
-/** Whether "Recalibrate" applies: no split is running, so the calibration this Mac kept
- * (no gain, a failure) is what stopped it. With the Neural Engine off there is none. */
-export function canRecalibrateAnE(raw: unknown): boolean {
-  const ane = rawGet(raw, 'ane_ffn');
-  if (!isRecord(ane) || ane.state === 'split') return false;
-  const serve = (settings.value?.settings.global?.serve ?? {}) as { disable_ane?: boolean };
-  return serve.disable_ane !== true;
-}
-
-/** Calibrate the Neural Engine's prefill split again (POST /engine/recalibrate-ane, Splash 1.7.1):
- * the option goes to the next start alone, so a dense model whose calibration fell back to the
- * GPU alone gets another chance. The manager's 409s are plain advice of its own. */
+/** Calibrate the Neural Engine again, with its hint. */
 export function RecalibrateAnEButton({ raw }: { raw: unknown }) {
   const [busy, setBusy] = useState(false);
   if (!canRecalibrateAnE(raw)) return null;
@@ -493,11 +472,7 @@ export function RecalibrateAnEButton({ raw }: { raw: unknown }) {
         onClick={async () => {
           setBusy(true);
           try {
-            await recalibrateAnE();
-            toast(t('bands.ane.recalibrate_toast'));
-          } catch (err) {
-            if (err instanceof ApiError && err.status === 409) toast(err.message);
-            else toastError(t('bands.ane.recalibrate_failed'), err);
+            await runRecalibrateAnE();
           } finally {
             setBusy(false);
           }
@@ -505,7 +480,7 @@ export function RecalibrateAnEButton({ raw }: { raw: unknown }) {
       >
         {busy ? t('bands.ane.recalibrating') : t('bands.ane.recalibrate')}
       </button>
-      <span class="meta">{t('bands.ane.recalibrate_hint')}</span>
+      <span class="meta">{ts('status.engine.recalibrate_hint')}</span>
     </span>
   );
 }
