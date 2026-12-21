@@ -249,6 +249,37 @@ struct NativeStatusMenuTests {
         #expect(sent.isEmpty)
     }
 
+    @Test func aReusedRowRunsItsNewCommand() {
+        let menu = NativeStatusMenu()
+        var sent: [MenuCommand] = []
+        menu.onCommand = { sent.append($0) }
+        // Starting and crashed have the same shape: a text line, one button, Serving Stats.
+        menu.update(MenuModel.build(running(engine("starting"))))
+        let slot = menu.menu.items.firstIndex { $0.title == "Cancel Loading" }!
+        let item = menu.menu.items[slot]
+        menu.update(MenuModel.build(running(engine("crashed"))))
+        #expect(menu.menu.items[slot] === item, "the slot is reused")
+        #expect(item.title == "Stop Server")
+        fire(item)
+        #expect(sent == [.stopServer])
+    }
+
+    @Test func aReusedQuitRowRunsItsNewCommands() {
+        let menu = NativeStatusMenu()
+        var sent: [MenuCommand] = []
+        menu.onCommand = { sent.append($0) }
+        var input = running(engine("ready"))
+        menu.update(MenuModel.build(input))
+        let quit = menu.menu.items.first { $0.title == "Quit Splashboard" }!
+        let alt = menu.menu.items[menu.menu.items.firstIndex { $0 === quit }! + 1]
+        input.settings.stopOnQuit = false
+        menu.update(MenuModel.build(input))
+        #expect(alt.title == "Quit and Stop Server")
+        fire(quit)
+        fire(alt)
+        #expect(sent == [.quit(stopServer: false), .quit(stopServer: true)])
+    }
+
     /// Fires a menu item's action the way AppKit would, without needing a running app.
     private func fire(_ item: NSMenuItem) {
         guard let action = item.action, let target = item.target else { return }

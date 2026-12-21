@@ -80,9 +80,13 @@ public final class NativeStatusMenu: NSObject, NSMenuDelegate {
             if case .button(let button) = entry {
                 row.item.state = button.checked ? NSControl.StateValue.on : .off
                 row.item.toolTip = button.help
+                // A reused slot can carry a different command (Cancel Loading becomes Stop Server,
+                // another model takes a switcher row), so the command is rewritten with the title.
+                row.item.representedObject = CommandBox(button.command)
                 if let alt = button.alternate, let altItem = row.alternate {
                     altItem.attributedTitle = Self.attributedText(alt.title)
                     altItem.toolTip = nil
+                    altItem.representedObject = CommandBox(alt.command)
                 }
             } else {
                 row.item.state = NSControl.StateValue.off
