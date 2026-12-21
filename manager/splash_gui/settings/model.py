@@ -24,7 +24,7 @@ from pydantic import (
 
 from . import parsers as p
 
-SETTINGS_VERSION = 5
+SETTINGS_VERSION = 6
 
 Theme = Literal["light", "dark", "system"]
 KvFormat = Literal["int8", "bf16", "nvfp4"]
@@ -194,6 +194,9 @@ class GlobalServeSettings(_Strict):
     max_cache_disk_writes: SizeText = "0"
     persistent_cache: bool = False
     decode_share: float = p.DEFAULT_DECODE_SHARE
+    # --gpu-share (1.8.1): the share of time the engine keeps the GPU at work; 100
+    # (Splash's default) owes no pause, a smaller share slows answers to save power.
+    gpu_share: int = p.DEFAULT_GPU_SHARE
     max_request_size: SizeText = "128M"
     max_image_pixels: int = p.MAX_IMAGE_PIXELS
     request_timeout: float | None = None
@@ -269,6 +272,11 @@ class GlobalServeSettings(_Strict):
     @classmethod
     def _decode_share(cls, value: float) -> float:
         return p.parse_decode_share(repr(float(value)))
+
+    @field_validator("gpu_share")
+    @classmethod
+    def _gpu_share(cls, value: int) -> int:
+        return p.parse_gpu_share(str(value))
 
     @field_validator("max_image_pixels")
     @classmethod
@@ -591,6 +599,8 @@ class ModelServeOverrides(_Sparse):
     draft_revision: str | None = None
     # --loop-adapter (1.7.7): a looped Qwen4 adapter's folder, local or OWNER/REPO:FOLDER.
     loop_adapter: str | None = None
+    # --lora (1.8.1): a local PEFT LoRA adapter's directory, applied at runtime.
+    lora: str | None = None
     chat_template_file: str | None = None
     expert_memory: SizeText = "auto"
     ple_memory: SizeText = "auto"
@@ -598,6 +608,8 @@ class ModelServeOverrides(_Sparse):
     verify_rows: VerifyRows = "auto"
     max_context: SizeText = "auto"
     decode_share: float = p.DEFAULT_DECODE_SHARE
+    # --gpu-share (1.8.1), this model's own; 100 owes no pause.
+    gpu_share: int = p.DEFAULT_GPU_SHARE
     max_image_pixels: int = p.MAX_IMAGE_PIXELS
     disable_ane: bool = False
 
@@ -624,6 +636,13 @@ class ModelServeOverrides(_Sparse):
         if value is None or not value.strip():
             return None
         return p.parse_loop_adapter(value.strip())
+
+    @field_validator("lora")
+    @classmethod
+    def _lora(cls, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return p.parse_lora(value.strip())
 
     @field_validator("draft_model")
     @classmethod
@@ -666,6 +685,11 @@ class ModelServeOverrides(_Sparse):
     @classmethod
     def _decode_share(cls, value: float) -> float:
         return p.parse_decode_share(repr(float(value)))
+
+    @field_validator("gpu_share")
+    @classmethod
+    def _gpu_share(cls, value: int) -> int:
+        return p.parse_gpu_share(str(value))
 
     @field_validator("max_image_pixels")
     @classmethod

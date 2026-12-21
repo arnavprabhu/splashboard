@@ -7,7 +7,7 @@ import { readEnvelope, SETTINGS_VERSION } from '../src/routes/settings/api';
 
 describe('readEnvelope', () => {
   it('falls back to the current version, the one the manager accepts on PUT', () => {
-    expect(SETTINGS_VERSION).toBe(5);
+    expect(SETTINGS_VERSION).toBe(6);
     expect(readEnvelope({}).settings).toEqual({ version: SETTINGS_VERSION, global: {}, models: {} });
     expect(readEnvelope({ settings: { global: { ui: {} } } }).settings.version).toBe(SETTINGS_VERSION);
   });

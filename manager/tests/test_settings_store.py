@@ -113,6 +113,7 @@ def test_effective_serve() -> None:
     serve = effective_serve(d, MLX)
     assert serve.offline and serve.persistent_cache and serve.max_cache_disk == "32G"
     assert serve.served_model_names == ("qwen27",) and serve.max_context == "128K"
+    assert serve.gpu_share == 100 and serve.lora is None
 
 
 def test_profile_reasoning_effort_reads_the_request_overlay() -> None:
@@ -535,7 +536,7 @@ def test_v3_moves_the_streamed_store_and_verify_flags_into_settings(paths: Paths
     assert serve.verify_rows == "all"
     assert store.current.global_.engine.extra_flags[0].flag == "--some-new-flag"
     assert len(store.current.global_.engine.extra_flags) == 1
-    assert json.loads(paths.settings_file.read_text())["version"] == SETTINGS_VERSION == 5
+    assert json.loads(paths.settings_file.read_text())["version"] == SETTINGS_VERSION == 6
 
     refused = [
         {"flag": "--sparse-kv-memory", "value": "off"},
@@ -544,5 +545,37 @@ def test_v3_moves_the_streamed_store_and_verify_flags_into_settings(paths: Paths
     data, _ = migrate({"version": 3, "global": {"engine": {"extra_flags": list(refused)}}})
     assert data["global"]["engine"]["extra_flags"] == refused
     assert "sparse_kv_memory" not in data["global"].get("serve", {})
+    result = validate_document(data)
+    assert {i.code for i in result.errors} == {"managed_flag"}
+
+
+def test_v5_moves_gpu_share_and_lora_into_settings() -> None:
+    """A Splashboard that ran Splash 1.8.1's --gpu-share or --lora as
+    untested could pass them only in engine.extra_flags. They move into their
+    settings; a value the setting refuses stays, and validation then names it."""
+    v5 = {
+        "version": 5,
+        "global": {
+            "engine": {
+                "extra_flags": [
+                    {"flag": "--gpu-share", "value": "75"},
+                    {"flag": "--lora=/tmp/my-adapter"},
+                    {"flag": "--some-new-flag"},
+                ]
+            }
+        },
+    }
+    data, _ = migrate(v5)
+    serve = data["global"]["serve"]
+    assert serve["gpu_share"] == 75
+    # parse_lora keeps the path absolute (launcher._local_path): /tmp stays /tmp.
+    assert serve["lora"] == "/tmp/my-adapter"
+    assert data["global"]["engine"]["extra_flags"] == [{"flag": "--some-new-flag"}]
+    assert data["version"] == SETTINGS_VERSION == 6
+
+    refused = [{"flag": "--gpu-share", "value": "49"}]
+    data, _ = migrate({"version": 5, "global": {"engine": {"extra_flags": list(refused)}}})
+    assert data["global"]["engine"]["extra_flags"] == refused
+    assert "gpu_share" not in data["global"].get("serve", {})
     result = validate_document(data)
     assert {i.code for i in result.errors} == {"managed_flag"}
