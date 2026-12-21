@@ -1,0 +1,17 @@
+<!--
+  Release notes for 0.12.0 (TEMPLATE.html says how these are used).
+-->
+<h2>Splashboard 0.12.0</h2>
+<p>A quieter web admin: less on each screen, and every feature still one click away at most.</p>
+<ul>
+  <li>Page titles are about half their former size, so each page's content starts on the first screen.</li>
+  <li>The header puts the server state, the model and the Splash version on one line.</li>
+  <li>Status folds Memory, Neural Engine, Cache, Scheduler, Latency and Claude Code to one summary line each. A click opens a band, and the page remembers which ones you opened. The Status page is about a third of its former length.</li>
+  <li>A new <b>More</b> menu next to Switch model offers Release memory, Recalibrate Neural Engine and the loaded model's settings, whenever they apply.</li>
+  <li>Settings marks only values set globally or for a model; a value at its default shows no badge. Each option's <code>splash serve</code> flag is behind its <b>?</b>, with the rest of its detail.</li>
+  <li>Chat's sampling fields show a source tag only for a value set in the chat or by a profile. API names are in the tooltips.</li>
+  <li>Downloader entries are shorter, and their notes are easier to read.</li>
+  <li>Diagnostics opens the raw /status with its large groups closed, and no longer warns about Splash's current /status schema.</li>
+</ul>
+<p>Engine: <a href="https://github.com/incoai/splash">Splash</a> by inco.ai, 1.9.0 or newer (Homebrew <code>incoai/tap/splash</code>). Restart the server after upgrading Splash. Splashboard is not an inco.ai product.</p>
+<p>Splashboard is not notarized. On a first install, open it once from System Settings → Privacy &amp; Security → Open Anyway.</p>
